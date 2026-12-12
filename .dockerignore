@@ -20,6 +20,5 @@ audios_gerados
 .env
 .env.*
 md_para_mp3.py
-shell.nix
 script.md
 PROGRESSO.md

@@ -662,7 +662,6 @@ Docker:
 
 - `md_para_mp3.py`: script standalone antigo, com instalação manual de
   dependências. Use `python -m app` via Docker para o fluxo atual.
-- `shell.nix`: ambiente Nix antigo. O fluxo oficial não usa `nix-shell`.
 - `script.md`: anotação pessoal de comando antigo, mantida como referência.
 
 Eles são excluídos da imagem Docker por `.dockerignore`.

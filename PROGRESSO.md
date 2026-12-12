@@ -21,7 +21,7 @@ Projeto de conversão de arquivos Markdown em MP3 com Kokoro TTS, executado em D
 - **A1 — CLI e `--yes`:** com `--files` (sem `--tui`), o modo CLI processa diretamente. Uma confirmação de pré-voo é opcional e só aparece quando houver TTY; `--yes` suprime essa confirmação. Sem TTY, o processamento segue direto.
 - **B — Diretório de entrada:** o padrão é a pasta atual do host (`INPUT_DIR="$PWD"`). A navegação inclui subpastas. Diretórios ocultos e `audios_gerados` serão ignorados na varredura.
 - **C — Código inline:** o conteúdo permanece como texto e apenas as crases são removidas. A limpeza final de símbolos continua valendo para esse conteúdo.
-- **D1 — Arquivos legados:** `md_para_mp3.py` e `shell.nix` não serão removidos sem pedido explícito. O `script.md` também foi mantido e documentado na Etapa 8.
+- **D1 — Arquivos legados:** `md_para_mp3.py` e `shell.nix` não serão removidos sem pedido explícito. O `script.md` também foi mantido e documentado na Etapa 8. Posteriormente, o `shell.nix` foi removido por pedido explícito.
 - **E — Limpeza em duas fases:** primeiro ocorre a limpeza estrutural de Markdown/HTML/CSS, depois a normalização e, por fim, a limpeza de símbolos configuráveis. Essa ordem preserva `%`, moedas, ordinais e hífens de intervalo até a normalização.
 - **Sanitizador (Etapa 3):** front matter, blocos de código, HTML/CSS, imagens, destinos de links, URLs soltas e marcação estrutural são removidos; código inline e texto falado são preservados. Tabelas são removidas por completo, incluindo cabeçalho, separador e linhas de dados.
 - **Emojis:** são removidos por faixas Unicode, incluindo seletores de variação (`FE0F`) e juntadores (`200D`), sem afetar acentos, `ñ`, `¿`, `¡` nem a pontuação `. , ? ! : ;`.
@@ -131,7 +131,6 @@ Diretórios gerados ou preparados em tempo de execução:
 Arquivos legados preservados:
 
 - `md_para_mp3.py`
-- `shell.nix`
 - `script.md`
 
 ## Testes
@@ -160,7 +159,7 @@ Arquivos legados preservados:
 - A CLI foi exercitada com dublês e com um smoke test real curto; a TUI ainda foi validada apenas com dublês.
 - `scripts/testar_sintese.py` foi mantido como diagnóstico manual opcional; o fluxo normal é a CLI/TUI, e o README documenta o comando de teste real via CLI.
 - Avisos externos do PyTorch, do Hugging Face e do G2P podem aparecer em inglês no `stderr`; eles não impedem a conversão.
-- Os arquivos legados `md_para_mp3.py`, `shell.nix` e `script.md` continuam no projeto, documentados como legado e excluídos da imagem Docker.
+- Os arquivos legados `md_para_mp3.py` e `script.md` continuam no projeto, documentados como legado e excluídos da imagem Docker. O `shell.nix` foi removido por pedido explícito.
 
 ## Próximo passo
 
