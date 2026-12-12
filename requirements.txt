@@ -1,0 +1,30 @@
+# Dependências Python do projeto, com versões fixadas.
+#
+# O torch é instalado exclusivamente do índice CPU oficial do PyTorch.
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch==2.15.0+cpu
+
+# Kokoro e o G2P usado por ele.
+kokoro==0.9.4
+misaki[en]==0.9.4
+huggingface-hub==2.6.0
+loguru==0.8.0
+transformers==5.26.0
+
+# O G2P de inglês do Misaki usa spaCy. O modelo é embutido na imagem para
+# não ser baixado nem instalado em tempo de execução.
+spacy==3.8.18
+spacy-curated-transformers==0.3.1
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+
+# Áudio e utilidades.
+numpy==2.5.5
+soundfile==0.14.0
+rich==15.0.0
+InquirerPy==0.3.4
+prompt-toolkit==3.0.53
+num2words==0.5.14
+
+# Testes.
+pytest==9.2.0

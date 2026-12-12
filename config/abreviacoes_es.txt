@@ -1,0 +1,61 @@
+# Abreviaturas em espanhol.
+#
+# Formato: abreviatura=forma hablada. Una entrada por línea.
+# Las líneas que empiezan por "#" son comentarios. Las claves no
+# distinguen mayúsculas de minúsculas y deben ser únicas.
+#
+# Tratamientos y títulos
+Dr.=Doctor
+Dra.=Doctora
+Dres.=Doctores
+Dras.=Doctoras
+Sr.=Señor
+Sra.=Señora
+Sres.=Señores
+Sras.=Señoras
+Prof.=Profesor
+Profa.=Profesora
+Profes.=Profesores
+Ud.=usted
+Uds.=ustedes
+Vd.=usted
+Vds.=ustedes
+
+# Expresiones y referencias
+etc.=etcétera
+p. ej.=por ejemplo
+p.ej.=por ejemplo
+ej.=ejemplo
+aprox.=aproximadamente
+pág.=página
+págs.=páginas
+cap.=capítulo
+caps.=capítulos
+art.=artículo
+arts.=artículos
+n.º=número
+nº=número
+núm.=número
+vs.=versus
+a.C.=antes de Cristo
+d.C.=después de Cristo
+tel.=teléfono
+
+# Unidades y medidas
+km=kilómetros
+kg=kilogramos
+cm=centímetros
+mm=milímetros
+m²=metros cuadrados
+m³=metros cúbicos
+hab.=habitantes
+min.=minutos
+
+# Organizaciones, siglas y formas empresariales
+S.A.=sociedad anónima
+S.L.=sociedad limitada
+Cía.=compañía
+EE. UU.=Estados Unidos
+EE.UU.=Estados Unidos
+ONU=Organización de las Naciones Unidas
+UE=Unión Europea

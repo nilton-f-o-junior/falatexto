@@ -1,0 +1,25 @@
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: md-para-mp3:local
+    init: true
+    stdin_open: true
+    tty: true
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /app
+    command: ["python", "-m", "app"]
+    environment:
+      HF_HOME: /cache/huggingface
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      HOME: /tmp
+      PYTHONUNBUFFERED: "1"
+      PYTHONDONTWRITEBYTECODE: "1"
+      TOKENIZERS_PARALLELISM: "false"
+      CUDA_VISIBLE_DEVICES: ""
+    volumes:
+      - "${INPUT_DIR:-.}:/app/input:ro"
+      - "./audios_gerados:/app/output"
+      - "./config:/app/config:ro"
+      - "./.cache/huggingface:/cache/huggingface"

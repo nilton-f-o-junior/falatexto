@@ -1,0 +1,72 @@
+# Abreviações em inglês americano.
+#
+# Formato: abreviação=forma falada. Uma entrada por linha.
+# Linhas iniciadas por "#" são comentários. As chaves não diferenciam
+# maiúsculas de minúsculas e devem ser únicas.
+#
+# Tratamentos e títulos
+Dr.=Doctor
+Drs.=Doctors
+Mr.=Mister
+Mrs.=Missus
+Ms.=Miss
+Mx.=Mix
+Prof.=Professor
+Profs.=Professors
+Jr.=Junior
+Sr.=Senior
+Ph.D.=doctor of philosophy
+M.D.=medical doctor
+
+# Expressões e referências
+etc.=et cetera
+e.g.=for example
+i.e.=that is
+cf.=compare
+viz.=namely
+et al.=and others
+vs.=versus
+approx.=approximately
+No.=number
+Nos.=numbers
+Fig.=Figure
+Figs.=Figures
+vol.=volume
+vols.=volumes
+p.=page
+pp.=pages
+ch.=chapter
+sec.=section
+Dept.=Department
+Ave.=Avenue
+Blvd.=Boulevard
+Rd.=Road
+Est.=Estimated
+a.m.=A M
+p.m.=P M
+
+# Unidades e medidas
+km=kilometers
+kg=kilograms
+cm=centimeters
+mm=millimeters
+ft.=feet
+in.=inches
+mi.=miles
+lb.=pounds
+oz.=ounces
+min.=minutes
+hrs.=hours
+
+# Organizações, siglas e formas empresariais
+Inc.=Incorporated
+Corp.=Corporation
+Co.=Company
+Ltd.=Limited
+U.S.=United States
+U.S.A.=United States of America
+U.K.=United Kingdom
+EU=European Union
+UN=United Nations
+FBI=F B I
+CIA=C I A

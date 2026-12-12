@@ -1,0 +1,71 @@
+# Abreviações em português do Brasil.
+#
+# Formato: abreviação=forma falada. Uma entrada por linha.
+# Linhas iniciadas por "#" são comentários. As chaves não diferenciam
+# maiúsculas de minúsculas e devem ser únicas.
+#
+# Tratamentos e títulos
+Dr.=Doutor
+Dra.=Doutora
+Drs.=Doutores
+Dras.=Doutoras
+Sr.=Senhor
+Sra.=Senhora
+Srs.=Senhores
+Sras.=Senhoras
+Prof.=Professor
+Profa.=Professora
+Profs.=Professores
+Profas.=Professoras
+Eng.=Engenheiro
+Enga.=Engenheira
+Engs.=Engenheiros
+Engas.=Engenheiras
+
+# Expressões e referências
+etc.=et cetera
+ex.=exemplo
+p. ex.=por exemplo
+p.ex.=por exemplo
+aprox.=aproximadamente
+pág.=página
+págs.=páginas
+cap.=capítulo
+caps.=capítulos
+art.=artigo
+arts.=artigos
+inc.=inciso
+incs.=incisos
+par.=parágrafo
+pars.=parágrafos
+n.º=número
+nº=número
+núm.=número
+vs.=versus
+a.C.=antes de Cristo
+d.C.=depois de Cristo
+séc.=século
+sécs.=séculos
+
+# Unidades e medidas
+km=quilômetros
+kg=quilogramas
+cm=centímetros
+mm=milímetros
+m²=metros quadrados
+m³=metros cúbicos
+hab.=habitantes
+min.=minutos
+
+# Organizações, siglas e formas empresariais
+Ltda.=limitada
+S.A.=sociedade anônima
+Cia.=companhia
+CNPJ=cê ene pê jota
+CPF=cê pê efe
+RG=erre gê
+CEP=cê e pê
+PIB=pib
+IBGE=i bê gê e
+ONU=Organização das Nações Unidas
+EUA=Estados Unidos
