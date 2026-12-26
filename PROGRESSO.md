@@ -128,11 +128,6 @@ Diretórios gerados ou preparados em tempo de execução:
 - `.cache/huggingface/` — cache persistente do Hugging Face.
 - `config/` — configuração externa pronta para edição sem rebuild.
 
-Arquivos legados preservados:
-
-- `md_para_mp3.py`
-- `script.md`
-
 ## Testes
 
 - Comando: `docker compose run --rm app pytest`.
@@ -159,7 +154,7 @@ Arquivos legados preservados:
 - A CLI foi exercitada com dublês e com um smoke test real curto; a TUI ainda foi validada apenas com dublês.
 - `scripts/testar_sintese.py` foi mantido como diagnóstico manual opcional; o fluxo normal é a CLI/TUI, e o README documenta o comando de teste real via CLI.
 - Avisos externos do PyTorch, do Hugging Face e do G2P podem aparecer em inglês no `stderr`; eles não impedem a conversão.
-- Os arquivos legados `md_para_mp3.py` e `script.md` continuam no projeto, documentados como legado e excluídos da imagem Docker. O `shell.nix` foi removido por pedido explícito.
+- Os arquivos legados `md_para_mp3.py` e `script.md` não existem mais no projeto, assim como o `shell.nix` removido anteriormente.
 
 ## Próximo passo
 

@@ -30,11 +30,11 @@ O **FalaTexto** transforma documentos Markdown em áudios MP3 com voz natural us
 - 🎧 Converter arquivos `.md` em MP3 de forma simples e automatizada;
 - 🧹 Remover a estrutura do Markdown, HTML e CSS antes da fala;
 - 🔢 Normalizar abreviações, números, moedas, porcentagens e ordinais para palavras;
-- 🗣️ Escolher idioma, voz e velocidade — português, inglês ou espanhol;
+- 🗣️ Escolher idioma, voz e velocidade: português, inglês ou espanhol;
 - 📚 Processar vários arquivos em sequência, sem sobrescrever MP3 existentes;
 - 🖥️ Usar uma interface interativa no terminal ou uma CLI pronta para scripts.
 
-A saída é sempre um MP3 mono, 24 kHz, 128 kbps, gravado de forma atômica — sem arquivos parciais.
+A saída é sempre um MP3 mono, 24 kHz, 128 kbps, gravado de forma atômica.
 
 ## 🎯 Características
 
@@ -50,7 +50,7 @@ A saída é sempre um MP3 mono, 24 kHz, 128 kbps, gravado de forma atômica — 
 
 ## 💡 Por que?
 
-Produzir áudio a partir de textos longos costuma exigir várias ferramentas e ajustes manuais: limpar o documento, tratar números e abreviações, dividir o texto em partes aceitáveis pelo modelo, concatenar os trechos e converter o resultado para MP3. O **FalaTexto** reúne todo esse pipeline em um único comando, com configuração externa editável e comportamento previsível em caso de erros, arquivos repetidos ou interrupções.
+Produzir áudio a partir de textos longos costuma exigir várias ferramentas e ajustes manuais: limpar o documento, tratar números e abreviações, dividir o texto em partes aceitáveis pelo modelo, concatenar os trechos e converter o resultado para MP3.
 
 Se este projeto te ajudar, considere deixar uma ⭐ no repositório para acompanhar as novidades!
 
@@ -367,52 +367,6 @@ Estado atual: **455 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 
-### Teste manual com Kokoro e ffmpeg reais
-
-Para validar o caminho completo em uma pasta de teste:
-
-```bash
-mkdir -p /tmp/entrada-teste
-printf '# Teste\n\nEsta é uma frase curta para validar a síntese.\n' \
-  > /tmp/entrada-teste/teste.md
-
-INPUT_DIR=/tmp/entrada-teste ./run.sh --files teste.md --yes
-```
-
-O primeiro teste real pode demorar porque o modelo Kokoro é baixado para `.cache/huggingface/`. O MP3 deve aparecer em `audios_gerados/teste.mp3`.
-
-Também existe o utilitário manual `scripts/testar_sintese.py`:
-
-```bash
-INPUT_DIR=/tmp/entrada-teste \
-  docker compose run --rm app python -m scripts.testar_sintese teste.md
-```
-
-Para o fluxo normal, prefira a CLI: ela inclui fila, progresso, tratamento de duplicados, relatório de falhas e resumo.
-
-## 🩺 Solução de Problemas
-
-- **“Docker não foi encontrado” ou “Docker Compose não está disponível”**: instale Docker Engine e Compose v2 e confira com `docker --version` e `docker compose version`;
-- **A TUI não abre**: ela exige `stdin`/`stdout` interativos. Em terminal sem TTY, use `./run.sh --cli --yes`;
-- **“Nenhum arquivo Markdown encontrado”**: confira a pasta de entrada com `INPUT_DIR="$PWD" ./run.sh --cli --yes`. Arquivos ocultos, `audios_gerados/` e links simbólicos não entram na listagem;
-- **“Arquivo de entrada não encontrado”**: `--files` é relativo à raiz de entrada; não use caminhos absolutos nem `../`;
-- **O MP3 não foi gerado**: verifique `audios_gerados/falhas.txt`, se o Markdown tem texto falado após a limpeza, se está em UTF-8, se há espaço em disco e se o modelo Kokoro foi baixado;
-- **O MP3 foi pulado**: já existe um arquivo com o mesmo nome em `audios_gerados/`. Apague-o e execute novamente. Se o motivo for `pulado (nome de saída já existe)`, há outro Markdown com o mesmo nome-base; veja as origens no resumo;
-- **Os arquivos de saída pertencem a `root`**: use `./run.sh`, que exporta `UID` e `GID`. Se executou o Compose diretamente, confira as permissões de `audios_gerados/` e do cache;
-- **A primeira execução demora ou acessa a internet**: é esperado; o Kokoro baixa o modelo para `.cache/huggingface/`, reutilizado nas próximas execuções;
-- **Avisos do PyTorch/Kokoro em inglês**: vêm de bibliotecas externas e não impedem a conversão; as mensagens da aplicação continuam em português.
-
-## ⚠️ Limitações
-
-- CSS solto fora de `<style>` e de blocos de código não é tratado pelo sanitizador e pode permanecer no texto falado;
-- Apenas `.md` é aceito; PDF, HTML, DOCX e imagens não são convertidos;
-- Os arquivos precisam estar em UTF-8;
-- A saída é plana: dois arquivos com o mesmo nome-base não geram dois MP3;
-- MP3 existentes não são sobrescritos; é necessário apagá-los para regenerar;
-- `--files` aceita somente caminhos relativos à raiz de entrada;
-- O processamento é em CPU e pode ser lento em textos longos e na primeira execução;
-- A qualidade da pronúncia depende do Kokoro, do G2P de cada idioma e das abreviações configuradas.
-
 ## 🛠️ Tecnologias Utilizadas
 
 - Python 3 com **Kokoro TTS** e **PyTorch (CPU)**
@@ -422,26 +376,9 @@ Para o fluxo normal, prefira a CLI: ela inclui fila, progresso, tratamento de du
 - **Docker** e **Docker Compose**
 - **pytest** para testes automatizados
 
-## 🗂️ Arquivos legados
-
-Os arquivos abaixo são preservados, mas não fazem parte do fluxo oficial em Docker (e são excluídos da imagem por `.dockerignore`):
-
-- `md_para_mp3.py`: script standalone antigo, com instalação manual de dependências;
-- `script.md`: anotação pessoal de comando antigo, mantida como referência.
-
 ## 📝 Licença
 
 Este projeto está sob a licença MIT (veja [`LICENSE`](LICENSE)). Você pode usar, modificar e distribuir livremente, inclusive para uso comercial e privado.
-
-## 🤝 Como Contribuir
-
-Sua contribuição é muito importante para este projeto! Você pode ajudar de várias formas:
-
-- ⭐ **Dê uma estrela no repositório** — isso nos motiva a continuar!
-- 🔖 **Adicione aos favoritos** — para acompanhar as atualizações;
-- 🐛 **Reporte problemas** — abra uma issue descrevendo o que encontrou;
-- ✍️ **Sugira melhorias** — todo feedback é bem-vindo! Abra uma issue ou envie uma sugestão;
-- 📧 **Entre em contato** — tem sugestões, dúvidas ou encontrou algum erro? Envie um email para: nilton.f.o.junior@gmail.com
 
 ## 🌟 Agradecimentos
 

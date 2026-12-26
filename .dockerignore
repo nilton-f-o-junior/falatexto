@@ -19,6 +19,4 @@ audios_gerados
 *.log
 .env
 .env.*
-md_para_mp3.py
-script.md
 PROGRESSO.md
