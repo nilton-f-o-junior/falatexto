@@ -29,3 +29,9 @@ falhas.txt
 .cache/
 .env
 .env.*
+
+# Sistema operacional e editores
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
