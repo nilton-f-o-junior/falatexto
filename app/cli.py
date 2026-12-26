@@ -281,6 +281,124 @@ def _criar_progresso(
     return fabrica(console)
 
 
+class _EncaminhadorProgresso:
+    """Callbacks estáveis que apontam para a barra da execução atual."""
+
+    def __init__(self) -> None:
+        self._barra: Any | None = None
+
+    def usar(self, barra: Any) -> None:
+        self._barra = barra
+
+    def ao_resultado(self, resultado: ResultadoArquivo) -> None:
+        barra = self._barra
+        if barra is not None:
+            barra.ao_resultado(resultado)
+
+    def ao_inicio_arquivo(
+        self,
+        entrada: Path,
+        indice: int,
+        total_arquivos: int,
+        total_trechos: int,
+    ) -> None:
+        barra = self._barra
+        if barra is not None:
+            barra.ao_inicio_arquivo(
+                entrada,
+                indice,
+                total_arquivos,
+                total_trechos,
+            )
+
+    def ao_progresso_trecho(
+        self,
+        entrada: Path,
+        trechos_concluidos: int,
+        total_trechos: int,
+    ) -> None:
+        barra = self._barra
+        if barra is not None:
+            barra.ao_progresso_trecho(
+                entrada,
+                trechos_concluidos,
+                total_trechos,
+            )
+
+
+class SessaoConversao:
+    """Reutiliza filas e sintetizadores entre conversões da mesma sessão.
+
+    A chave inclui idioma, voz, velocidade e diretórios para que uma mudança
+    de configuração não reaproveite um sintetizador com voz ou velocidade
+    antigas. Para a mesma configuração, a mesma :class:`Fila` (e seus caches
+    internos por idioma) é usada nas conversões seguintes.
+    """
+
+    def __init__(self, fabrica_fila: FabricaFila | None = None) -> None:
+        self._fabrica_fila = fabrica_fila
+        self._entradas: dict[
+            tuple[object, ...],
+            tuple[Any, _EncaminhadorProgresso],
+        ] = {}
+
+    @staticmethod
+    def _chave(
+        *,
+        idioma: Idioma,
+        voz: str,
+        velocidade: float,
+        diretorio_saida: str | Path | None,
+        diretorio_config: str | Path | None,
+    ) -> tuple[object, ...]:
+        return (
+            idioma.chave,
+            voz,
+            float(velocidade),
+            None if diretorio_saida is None else str(diretorio_saida),
+            None if diretorio_config is None else str(diretorio_config),
+        )
+
+    def obter_fila(
+        self,
+        *,
+        idioma: Idioma,
+        voz: str,
+        velocidade: float,
+        diretorio_saida: str | Path | None,
+        diretorio_config: str | Path | None,
+        barra: Any,
+        fabrica_fila: FabricaFila | None = None,
+    ) -> Any:
+        chave = self._chave(
+            idioma=idioma,
+            voz=voz,
+            velocidade=velocidade,
+            diretorio_saida=diretorio_saida,
+            diretorio_config=diretorio_config,
+        )
+        entrada = self._entradas.get(chave)
+        if entrada is None:
+            fabrica = fabrica_fila or self._fabrica_fila or Fila
+            encaminhador = _EncaminhadorProgresso()
+            fila = fabrica(
+                idioma=idioma,
+                voz=voz,
+                velocidade=velocidade,
+                diretorio_saida=diretorio_saida,
+                diretorio_config=diretorio_config,
+                ao_progresso=encaminhador.ao_resultado,
+                ao_inicio_arquivo=encaminhador.ao_inicio_arquivo,
+                ao_progresso_trecho=encaminhador.ao_progresso_trecho,
+            )
+            entrada = (fila, encaminhador)
+            self._entradas[chave] = entrada
+
+        fila, encaminhador = entrada
+        encaminhador.usar(barra)
+        return fila
+
+
 def _exibir_pendencias(
     console: Console,
     resultado: ResultadoFila,
@@ -367,6 +485,7 @@ def executar_conversao(
     diretorio_config: str | Path | None = None,
     fabrica_fila: FabricaFila | None = None,
     fabrica_progresso: FabricaProgresso | None = None,
+    sessao: SessaoConversao | None = None,
 ) -> int:
     """Executa a fila com as duas barras e devolve o código de saída."""
 
@@ -380,16 +499,27 @@ def executar_conversao(
     resultado: ResultadoFila | None = None
 
     try:
-        fila = (fabrica_fila or Fila)(
-            idioma=idioma,
-            voz=voz,
-            velocidade=velocidade,
-            diretorio_saida=diretorio_saida,
-            diretorio_config=diretorio_config,
-            ao_progresso=barra.ao_resultado,
-            ao_inicio_arquivo=barra.ao_inicio_arquivo,
-            ao_progresso_trecho=barra.ao_progresso_trecho,
-        )
+        if sessao is not None:
+            fila = sessao.obter_fila(
+                idioma=idioma,
+                voz=voz,
+                velocidade=velocidade,
+                diretorio_saida=diretorio_saida,
+                diretorio_config=diretorio_config,
+                barra=barra,
+                fabrica_fila=fabrica_fila,
+            )
+        else:
+            fila = (fabrica_fila or Fila)(
+                idioma=idioma,
+                voz=voz,
+                velocidade=velocidade,
+                diretorio_saida=diretorio_saida,
+                diretorio_config=diretorio_config,
+                ao_progresso=barra.ao_resultado,
+                ao_inicio_arquivo=barra.ao_inicio_arquivo,
+                ao_progresso_trecho=barra.ao_progresso_trecho,
+            )
         resultado = fila.processar(arquivos)
     except KeyboardInterrupt:
         console.print()

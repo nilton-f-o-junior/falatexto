@@ -11,6 +11,7 @@ from rich.console import Console
 
 import app.cli as modulo_cli
 from app.cli import (
+    SessaoConversao,
     criar_parser,
     executar_conversao,
     exibir_resumo,
@@ -176,6 +177,79 @@ def test_executar_conversao_integra_barras_e_resumo(tmp_path: Path) -> None:
     assert str(entrada) in texto
     assert "Pulados: 0" in texto
     assert "Falhas: 0" in texto
+
+
+def test_sessao_reutiliza_fila_e_atualiza_barra_de_cada_execucao(
+    tmp_path: Path,
+) -> None:
+    entrada = tmp_path / "entrada" / "texto.md"
+    entrada.parent.mkdir(parents=True)
+    entrada.write_text("Conteúdo", encoding="utf-8")
+    console, _ = _console()
+    resultado = _resultado(_conversao(entrada))
+    fabrica_fila, filas = _fabrica_fila(resultado)
+    fabrica_progresso, progressos = _fabrica_progresso()
+    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
+
+    for _ in range(2):
+        codigo = executar_conversao(
+            [entrada],
+            idioma=obter_idioma("pt-br"),
+            voz="pf_dora",
+            velocidade=1.0,
+            console=console,
+            diretorio_saida=tmp_path / "saida",
+            diretorio_config=DIRETORIO_CONFIG,
+            fabrica_fila=fabrica_fila,
+            fabrica_progresso=fabrica_progresso,
+            sessao=sessao,
+        )
+        assert codigo == CODIGO_SUCESSO
+
+    assert len(filas) == 1
+    assert len(progressos) == 2
+    assert progressos[0].iniciado is True
+    assert progressos[0].parado is True
+    assert progressos[1].iniciado is True
+    assert progressos[1].parado is True
+    assert progressos[1].eventos[0][0] == "resultado"
+
+
+def test_sessao_cria_fila_quando_configuracao_muda(
+    tmp_path: Path,
+) -> None:
+    entrada = tmp_path / "entrada" / "texto.md"
+    entrada.parent.mkdir(parents=True)
+    entrada.write_text("Conteúdo", encoding="utf-8")
+    console, _ = _console()
+    resultado = _resultado(_conversao(entrada))
+    fabrica_fila, filas = _fabrica_fila(resultado)
+    fabrica_progresso, _ = _fabrica_progresso()
+    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
+
+    def rodar(voz: str) -> None:
+        executar_conversao(
+            [entrada],
+            idioma=obter_idioma("pt-br"),
+            voz=voz,
+            velocidade=1.0,
+            console=console,
+            diretorio_saida=tmp_path / "saida",
+            diretorio_config=DIRETORIO_CONFIG,
+            fabrica_fila=fabrica_fila,
+            fabrica_progresso=fabrica_progresso,
+            sessao=sessao,
+        )
+
+    rodar("pf_dora")
+    rodar("pf_dora")
+    assert len(filas) == 1
+
+    rodar("pm_alex")
+    assert len(filas) == 2
+
+    rodar("pf_dora")
+    assert len(filas) == 2
 
 
 def test_resumo_mostra_origens_de_duplicados(tmp_path: Path) -> None:

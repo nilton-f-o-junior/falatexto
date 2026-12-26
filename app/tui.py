@@ -1,8 +1,11 @@
 """Interface interativa em terminal (TUI) para a conversão.
 
 A TUI usa ``InquirerPy`` para seleção de idioma, voz, velocidade e arquivos, e
-reaproveita a mesma execução e o mesmo resumo da CLI. A conversão em si é feita
-pela fila, que também trata ``Ctrl+C`` durante o carregamento do modelo.
+reaproveita a mesma execução e o mesmo resumo da CLI. Ao final de cada
+conversão, oferece continuar com outros arquivos, alterar configurações ou
+sair, reutilizando a fila e o sintetizador durante a sessão. A conversão em si
+é feita pela fila, que também trata ``Ctrl+C`` durante o carregamento do
+modelo.
 """
 
 from __future__ import annotations
@@ -23,6 +26,7 @@ from .caminhos import (
 from .cli import (
     FabricaFila,
     FabricaProgresso,
+    SessaoConversao,
     executar_conversao,
     exibir_planejamento,
     listar_arquivos,
@@ -32,6 +36,10 @@ from .configuracao import validar_velocidade
 from .erros import ErroAplicacao
 from .fila import CODIGO_FALHAS, CODIGO_INTERROMPIDO, CODIGO_SUCESSO
 from .idiomas import Idioma, idiomas_disponiveis, obter_idioma, validar_voz
+
+ACAO_CONVERTER = "converter"
+ACAO_CONFIGURAR = "configurar"
+ACAO_SAIR = "sair"
 
 
 def _valor(item: object) -> object:
@@ -117,6 +125,21 @@ def _selecionar_arquivos(
     return resolver_arquivos(selecionados, diretorio_entrada)
 
 
+def _selecionar_proxima_acao() -> str:
+    escolhas = [
+        {"name": "Converter outros arquivos", "value": ACAO_CONVERTER},
+        {"name": "Alterar configurações", "value": ACAO_CONFIGURAR},
+        {"name": "Sair", "value": ACAO_SAIR},
+    ]
+    resposta = inquirer.select(
+        message="O que deseja fazer agora?",
+        choices=escolhas,
+        default=ACAO_SAIR,
+        pointer=">",
+    ).execute()
+    return str(_valor(resposta))
+
+
 def _executar_tui(
     *,
     console: Console,
@@ -135,10 +158,15 @@ def _executar_tui(
     console.print()
 
     diretorio_entrada = diretorio_entrada_padrao()
+    diretorio_saida = diretorio_saida_padrao()
+    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
 
     if arquivos:
-        arquivos_resolvidos = resolver_arquivos(arquivos, diretorio_entrada)
+        arquivos_dos_argumentos: list[Path] | None = resolver_arquivos(
+            arquivos, diretorio_entrada
+        )
     else:
+        arquivos_dos_argumentos = None
         disponiveis = listar_arquivos(diretorio_entrada)
         if not disponiveis:
             console.print(
@@ -146,62 +174,107 @@ def _executar_tui(
                 f"{escape(str(diretorio_entrada))}."
             )
             return CODIGO_SUCESSO
-        arquivos_resolvidos = []
 
-    # Resolve primeiro os valores padrão; assim a TUI só pergunta o que não
-    # veio por argumento. A voz fornecida só é validada depois de o idioma
-    # estar definido (inclusive quando o idioma é escolhido no prompt).
-    if idioma is not None:
-        idioma_obj = obter_idioma(idioma)
-        voz_obj = validar_voz(idioma_obj, voz)
-    else:
-        idioma_obj = _selecionar_idioma(obter_idioma("pt-br"))
-        voz_obj = validar_voz(idioma_obj, voz)
+    idioma_obj: Idioma | None = None
+    voz_obj: str | None = None
+    velocidade_obj: float | None = None
+    arquivos_resolvidos: list[Path] = []
+    ultimo_codigo = CODIGO_SUCESSO
+    primeira_rodada = True
+    pedir_configuracao = True
+    pedir_arquivos = True
 
-    if voz is None:
-        voz_obj = _selecionar_voz(idioma_obj, voz_obj)
+    while True:
+        usar_argumentos = primeira_rodada
 
-    velocidade_obj = validar_velocidade(
-        1.0 if velocidade is None else velocidade
-    )
-    if velocidade is None:
-        velocidade_obj = _selecionar_velocidade(velocidade_obj)
+        # Na primeira rodada, os argumentos substituem os prompts; nas
+        # seguintes, os valores atuais viram padrão das perguntas.
+        if pedir_configuracao:
+            if usar_argumentos and idioma is not None:
+                idioma_obj = obter_idioma(idioma)
+            else:
+                idioma_obj = _selecionar_idioma(
+                    idioma_obj or obter_idioma("pt-br")
+                )
 
-    if not arquivos:
-        arquivos_resolvidos = _selecionar_arquivos(diretorio_entrada)
-        if not arquivos_resolvidos:
-            console.print("Nenhum arquivo selecionado.")
-            return CODIGO_SUCESSO
+            if usar_argumentos and voz is not None:
+                voz_obj = validar_voz(idioma_obj, voz)
+            else:
+                voz_atual = (
+                    voz_obj
+                    if voz_obj in idioma_obj.vozes
+                    else idioma_obj.voz_padrao
+                )
+                voz_obj = _selecionar_voz(idioma_obj, voz_atual)
 
-    diretorio_saida = diretorio_saida_padrao()
-    exibir_planejamento(
-        console,
-        arquivos_resolvidos,
-        idioma=idioma_obj,
-        voz=voz_obj,
-        velocidade=velocidade_obj,
-        diretorio_saida=diretorio_saida,
-    )
+            if usar_argumentos and velocidade is not None:
+                velocidade_obj = validar_velocidade(velocidade)
+            else:
+                velocidade_obj = validar_velocidade(
+                    velocidade_obj if velocidade_obj is not None else 1.0
+                )
+                velocidade_obj = _selecionar_velocidade(velocidade_obj)
 
-    if not sim:
-        confirmado = inquirer.confirm(
-            message="Iniciar a conversão?",
-            default=True,
-        ).execute()
-        if not confirmado:
-            console.print("Conversão cancelada.")
-            return CODIGO_SUCESSO
+        if pedir_arquivos:
+            if usar_argumentos and arquivos_dos_argumentos is not None:
+                arquivos_resolvidos = arquivos_dos_argumentos
+            else:
+                arquivos_resolvidos = _selecionar_arquivos(
+                    diretorio_entrada
+                )
+            if not arquivos_resolvidos:
+                console.print("Nenhum arquivo selecionado.")
+                return CODIGO_SUCESSO
 
-    return executar_conversao(
-        arquivos_resolvidos,
-        idioma=idioma_obj,
-        voz=voz_obj,
-        velocidade=velocidade_obj,
-        console=console,
-        diretorio_saida=diretorio_saida,
-        fabrica_fila=fabrica_fila,
-        fabrica_progresso=fabrica_progresso,
-    )
+        assert idioma_obj is not None
+        assert voz_obj is not None
+        assert velocidade_obj is not None
+
+        exibir_planejamento(
+            console,
+            arquivos_resolvidos,
+            idioma=idioma_obj,
+            voz=voz_obj,
+            velocidade=velocidade_obj,
+            diretorio_saida=diretorio_saida,
+        )
+
+        if not sim:
+            confirmado = inquirer.confirm(
+                message="Iniciar a conversão?",
+                default=True,
+            ).execute()
+            if not confirmado:
+                console.print("Conversão cancelada.")
+                return CODIGO_SUCESSO
+
+        ultimo_codigo = executar_conversao(
+            arquivos_resolvidos,
+            idioma=idioma_obj,
+            voz=voz_obj,
+            velocidade=velocidade_obj,
+            console=console,
+            diretorio_saida=diretorio_saida,
+            fabrica_fila=fabrica_fila,
+            fabrica_progresso=fabrica_progresso,
+            sessao=sessao,
+        )
+        primeira_rodada = False
+
+        if ultimo_codigo == CODIGO_INTERROMPIDO:
+            return ultimo_codigo
+
+        acao = _selecionar_proxima_acao()
+        if acao == ACAO_SAIR:
+            return ultimo_codigo
+        if acao == ACAO_CONFIGURAR:
+            pedir_configuracao = True
+            pedir_arquivos = True
+        elif acao == ACAO_CONVERTER:
+            pedir_configuracao = False
+            pedir_arquivos = True
+        else:
+            return ultimo_codigo
 
 
 def executar_tui(
