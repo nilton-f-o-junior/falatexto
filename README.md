@@ -1,71 +1,71 @@
-# md-para-mp3
+<h1 align="center">FalaTexto</h1>
 
-Conversor de arquivos Markdown em MP3 com [Kokoro TTS](https://github.com/hexgrad/kokoro),
-executado em Docker e voltado a hosts Linux. A interface, as mensagens e os
-relatórios são em português do Brasil.
+> Conversor de arquivos Markdown em MP3 com Kokoro TTS — limpa, normaliza, sintetiza e entrega áudio em segundos, com interface interativa (TUI) e linha de comando (CLI).
 
-O projeto lê uma pasta de Markdown, limpa a estrutura do documento, normaliza
-abreviações e números, divide o texto em trechos, sintetiza a fala com Kokoro e
-grava um MP3 por arquivo. Há uma interface interativa (TUI) e uma interface de
-linha de comando (CLI).
+<p align="center">
+  <a>
+    <img src="https://img.shields.io/badge/Versão-0.1.0-04a5e5" alt="Versão">
+  </a>
+  <a>
+    <img src="https://img.shields.io/badge/Status-Funcional-10b981" alt="Status">
+  </a>
+  <a>
+    <img src="https://img.shields.io/badge/Python-3.12+-3776ab" alt="Python">
+  </a>
+  <a>
+    <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
+  </a>
+  <a>
+    <img src="https://img.shields.io/badge/Testes-455 aprovados-10b981" alt="Testes">
+  </a>
+  <a href="https://opensource.org/licenses/MIT">
+    <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
+  </a>
+</p>
 
-## Índice
+## 📖 Sobre o Projeto
 
-- [O que o projeto faz](#o-que-o-projeto-faz)
-- [Requisitos](#requisitos)
-- [Primeiro uso](#primeiro-uso)
-- [Uso rápido](#uso-rápido)
-- [Modos de execução](#modos-de-execução)
-- [Opções da CLI](#opções-da-cli)
-- [Interface interativa (TUI)](#interface-interativa-tui)
-- [Entrada e saída](#entrada-e-saída)
-- [Arquivos existentes, duplicados e falhas](#arquivos-existentes-duplicados-e-falhas)
-- [Progresso e interrupção](#progresso-e-interrupção)
-- [Códigos de saída](#códigos-de-saída)
-- [Configuração](#configuração)
-- [Como o pipeline funciona](#como-o-pipeline-funciona)
-- [Testes](#testes)
-- [Limitações](#limitações)
-- [Solução de problemas](#solução-de-problemas)
-- [Arquivos legados](#arquivos-legados)
-- [Estrutura do projeto](#estrutura-do-projeto)
+O **FalaTexto** transforma documentos Markdown em áudios MP3 com voz natural usando o [Kokoro TTS](https://github.com/hexgrad/kokoro) em CPU. Roda em Docker, é voltado a hosts Linux e tem toda a interface, mensagens e relatórios em português do Brasil. Com ele você pode:
 
-## O que o projeto faz
+- 🎧 Converter arquivos `.md` em MP3 de forma simples e automatizada;
+- 🧹 Remover a estrutura do Markdown, HTML e CSS antes da fala;
+- 🔢 Normalizar abreviações, números, moedas, porcentagens e ordinais para palavras;
+- 🗣️ Escolher idioma, voz e velocidade — português, inglês ou espanhol;
+- 📚 Processar vários arquivos em sequência, sem sobrescrever MP3 existentes;
+- 🖥️ Usar uma interface interativa no terminal ou uma CLI pronta para scripts.
 
-- Converte arquivos `.md` em MP3 usando Kokoro em CPU.
-- Remove a sintaxe de Markdown, HTML e CSS estrutural do texto falado.
-- Preserva o conteúdo de código inline quando ele faz parte da leitura.
-- Expande abreviações configuradas por idioma.
-- Converte números, ordinais, porcentagens, valores monetários e intervalos
-  numéricos para palavras.
-- Divide textos longos em trechos de até 400 caracteres, respeitando sentenças
-  e parágrafos.
-- Insere pausas configuráveis entre sentenças e parágrafos.
-- Gera MP3 mono, 24 kHz, 128 kbps, com escrita atômica do arquivo final.
-- Processa vários arquivos em sequência, isolando falhas por arquivo.
-- Não sobrescreve MP3 existentes.
-- Detecta nomes de saída duplicados e informa as duas origens no resumo.
-- Gera `falhas.txt` somente quando há falhas.
-- Exibe progresso geral e progresso do arquivo atual.
-- Trata `Ctrl+C` sem deixar MP3 parcial e sem mostrar traceback.
-- Oferece TUI em português ou CLI adequada para scripts e terminais sem
-  interação.
+A saída é sempre um MP3 mono, 24 kHz, 128 kbps, gravado de forma atômica — sem arquivos parciais.
 
-## Requisitos
+## 🎯 Características
 
-- Linux.
-- Docker Engine com o plugin Docker Compose v2 (`docker compose version`).
-- Conexão com a internet na primeira execução, para baixar o modelo Kokoro.
-- Espaço em disco para a imagem Docker e para o cache do modelo.
-- Terminal interativo apenas se você quiser usar a TUI.
+- **Interface Dupla**: TUI amigável para uso manual e CLI completa para automação;
+- **Limpeza Inteligente**: remove front matter, blocos de código, HTML, títulos, listas, tabelas, links, imagens e emojis;
+- **Normalização por Idioma**: expande abreviações configuráveis e converte números, decimais, moedas, porcentagens e intervalos;
+- **Segmentação Segura**: divide textos longos em trechos de até 400 caracteres respeitando parágrafos e sentenças;
+- **Pausas Configuráveis**: controle separado para pausas entre sentenças e entre parágrafos;
+- **Tolerância a Falhas**: uma falha não interrompe os demais arquivos e gera um relatório `falhas.txt`;
+- **Proteção de Dados**: nunca sobrescreve MP3 existentes e avisa quando nomes de saída colidem;
+- **Interrupção Limpa**: `Ctrl+C` cancela sem deixar arquivo parcial e sem traceback;
+- **Totalmente Docker**: nada de Python, Kokoro, espeak-ng ou ffmpeg instalados no host.
 
-Não é necessário instalar Python, Kokoro, espeak-ng ou ffmpeg no host: a imagem
-Docker já inclui essas dependências. O fluxo oficial é Docker; não é necessário
-usar `nix-shell` nem criar uma `.venv` local.
+## 💡 Por que?
 
-O processamento é feito em CPU. Não há uso de GPU neste projeto.
+Produzir áudio a partir de textos longos costuma exigir várias ferramentas e ajustes manuais: limpar o documento, tratar números e abreviações, dividir o texto em partes aceitáveis pelo modelo, concatenar os trechos e converter o resultado para MP3. O **FalaTexto** reúne todo esse pipeline em um único comando, com configuração externa editável e comportamento previsível em caso de erros, arquivos repetidos ou interrupções.
 
-## Primeiro uso
+Se este projeto te ajudar, considere deixar uma ⭐ no repositório para acompanhar as novidades!
+
+## 🚀 Como Usar
+
+### Pré-requisitos
+
+- Linux;
+- Docker Engine com Docker Compose v2 (`docker compose version`);
+- Conexão com a internet na primeira execução para baixar o modelo Kokoro;
+- Terminal interativo apenas para usar a TUI.
+
+O fluxo oficial é 100% Docker. Não é necessário instalar Python, Kokoro, `espeak-ng` ou `ffmpeg` no host, nem usar `nix-shell` ou `.venv`. O processamento é feito em CPU.
+
+### Instalação
 
 No diretório do projeto:
 
@@ -73,9 +73,7 @@ No diretório do projeto:
 docker compose build app
 ```
 
-Isso constrói a imagem `md-para-mp3:local`. Se você alterar o código da
-aplicação, execute o build novamente. Alterações feitas apenas em `config/`
-não exigem rebuild, porque esse diretório é montado no contêiner.
+Isso constrói a imagem `md-para-mp3:local`. Se alterar o código da aplicação, execute o build novamente. Mudanças apenas em `config/` não exigem rebuild, pois o diretório é montado no contêiner.
 
 Para conferir a instalação:
 
@@ -84,48 +82,26 @@ Para conferir a instalação:
 ./run.sh --version
 ```
 
-O `run.sh` é o wrapper recomendado. Ele:
+O wrapper `./run.sh` é o jeito recomendado de execução: verifica Docker e Compose, exporta `UID`/`GID` do usuário atual, usa a pasta atual como entrada padrão, cria as pastas necessárias e executa `python -m app` com os argumentos repassados.
 
-- verifica se `docker` e `docker compose` existem;
-- exporta o `UID` e o `GID` do usuário atual, evitando arquivos de saída
-  pertencentes a `root`;
-- usa a pasta atual do host como entrada padrão;
-- cria `audios_gerados/`, `.cache/huggingface/` e `config/` quando necessário;
-- executa o contêiner com `--rm` e chama `python -m app` com os argumentos
-  repassados.
+### Interface interativa (TUI)
 
-Para outros comandos, como `pytest`, use `docker compose run` diretamente.
-
-Nos exemplos deste README, `./run.sh` indica o wrapper no diretório do projeto.
-Para converter outra pasta, use `INPUT_DIR=...` ou chame o wrapper pelo caminho
-completo a partir da pasta de textos.
-
-## Uso rápido
-
-### TUI
-
-Com um terminal interativo, execute o wrapper a partir da pasta que contém os
-Markdown:
+Com um terminal interativo, execute o wrapper a partir da pasta que contém os Markdown:
 
 ```bash
 cd "$HOME/meus-textos"
 /caminho/do/projeto/run.sh
 ```
 
-Ou, a partir do diretório do projeto, informe a pasta de entrada:
+Ou, a partir do diretório do projeto:
 
 ```bash
 INPUT_DIR="$HOME/meus-textos" ./run.sh
 ```
 
-A TUI pergunta idioma, voz, velocidade e quais arquivos converter. A entrada
-padrão é a pasta atual do host; a saída é sempre
-`/caminho/do/projeto/audios_gerados/`.
+A TUI pergunta idioma, voz, velocidade e quais arquivos converter. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
 
-Se você executar `./run.sh` na raiz do projeto sem `INPUT_DIR`, os próprios
-`README.md`, `PROGRESSO.md` e `script.md` também entram na listagem de entrada.
-
-### CLI
+### Linha de comando (CLI)
 
 Processar todos os Markdown da pasta de entrada, sem confirmação:
 
@@ -134,18 +110,13 @@ cd "$HOME/meus-textos"
 /caminho/do/projeto/run.sh --cli --yes
 ```
 
-Processar arquivos específicos:
+Processar arquivos específicos (caminhos relativos à pasta de entrada):
 
 ```bash
-cd "$HOME/meus-textos"
 /caminho/do/projeto/run.sh --files introducao.md --yes
 /caminho/do/projeto/run.sh --files capitulo-1.md capitulo-2.md --yes
 /caminho/do/projeto/run.sh --files partes/introducao.md --idioma en --voz af_heart --yes
 ```
-
-Os caminhos de `--files` são relativos ao diretório de entrada, não ao diretório
-do projeto. No exemplo acima, `partes/introducao.md` precisa existir dentro da
-pasta de entrada.
 
 Usar outra pasta como entrada:
 
@@ -153,37 +124,15 @@ Usar outra pasta como entrada:
 INPUT_DIR="$HOME/meus-textos" /caminho/do/projeto/run.sh --cli --yes
 ```
 
-Também é possível executar o compose diretamente:
+Também é possível chamar o Compose diretamente:
 
 ```bash
 INPUT_DIR="$HOME/meus-textos" docker compose run --rm app python -m app --cli --yes
 ```
 
-Nesse caso, sem `INPUT_DIR`, o compose usa o diretório do projeto como entrada.
-O wrapper `run.sh` é preferível porque também acerta as permissões do host.
+Nesse caso, sem `INPUT_DIR`, o Compose usa o diretório do projeto como entrada. Prefira o `run.sh` para evitar arquivos de saída pertencentes a `root`.
 
-## Modos de execução
-
-| Situação | Modo |
-| --- | --- |
-| Sem argumentos, com terminal interativo | TUI |
-| Sem argumentos, sem terminal interativo | CLI, processando todos os `.md` |
-| Com `--files` | CLI, processando os arquivos indicados (salvo com `--tui`) |
-| Com `--cli` | CLI, processando todos os `.md` |
-| Com `--tui` | TUI, mesmo que existam outros argumentos, inclusive `--files` |
-| Com `--yes` ou `-y` | Não pede confirmação antes de iniciar |
-
-`--files` sozinho usa o modo texto. `--cli` força o modo texto. `--tui` força a
-interface interativa, inclusive quando `--files` foi informado. `--cli` e
-`--tui` são mutuamente exclusivos.
-
-A confirmação de pré-voo da CLI só aparece quando há terminal interativo e
-`--yes` não foi informado. Sem TTY, a conversão começa diretamente. Na TUI,
-`--yes` suprime apenas a confirmação final; as perguntas de idioma, voz,
-velocidade e arquivos continuam sendo feitas para os valores que não vieram
-por argumento.
-
-## Opções da CLI
+## ⚙️ Opções da CLI
 
 ```text
 uso: python -m app [opções]
@@ -201,11 +150,9 @@ uso: python -m app [opções]
 | `--tui` | Abre a interface interativa. |
 | `--version` | Mostra a versão e sai. |
 
-Exemplos, executados a partir da pasta de entrada:
+A velocidade aceita vírgula ou ponto decimal, com intervalo inclusivo. Exemplos:
 
 ```bash
-cd "$HOME/meus-textos"
-
 # Português do Brasil com a voz padrão
 /caminho/do/projeto/run.sh --files texto.md --idioma pt-br --yes
 
@@ -219,10 +166,20 @@ cd "$HOME/meus-textos"
 /caminho/do/projeto/run.sh --files a.md --files b.md --yes
 ```
 
-A velocidade aceita vírgula ou ponto decimal. O intervalo é inclusivo:
-`0,5` e `2,0` são válidos.
+### Modos de execução
 
-### Idiomas, vozes e códigos Kokoro
+| Situação | Modo |
+| --- | --- |
+| Sem argumentos, com terminal interativo | TUI |
+| Sem argumentos, sem terminal interativo | CLI, processando todos os `.md` |
+| Com `--files` | CLI, processando os arquivos indicados (salvo com `--tui`) |
+| Com `--cli` | CLI, processando todos os `.md` |
+| Com `--tui` | TUI, mesmo que existam outros argumentos, inclusive `--files` |
+| Com `--yes` ou `-y` | Não pede confirmação antes de iniciar |
+
+`--cli` e `--tui` são mutuamente exclusivos. Na CLI, a confirmação só aparece quando há terminal interativo e `--yes` não foi informado. Na TUI, `--yes` suprime apenas a confirmação final.
+
+## 🗣️ Idiomas, vozes e códigos Kokoro
 
 | Idioma | Código aceito | Código Kokoro | Voz padrão | Vozes disponíveis |
 | --- | --- | --- | --- | --- |
@@ -230,38 +187,13 @@ A velocidade aceita vírgula ou ponto decimal. O intervalo é inclusivo:
 | Inglês (Estados Unidos) | `en` | `a` | `af_heart` | `af_heart`, `af_alloy`, `af_aoede`, `af_bella`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` |
 | Espanhol | `es` | `e` | `ef_dora` | `ef_dora`, `em_alex`, `em_santa` |
 
-A CLI também aceita alguns apelidos, como `pt`, `pt_br`, `português`, `en-us`,
-`inglês`, `espanhol` e os códigos `p`, `a` e `e`. A voz precisa pertencer ao
-idioma escolhido; uma voz de outro idioma gera erro.
+A CLI também aceita apelidos como `pt`, `pt_br`, `português`, `en-us`, `inglês`, `espanhol` e os códigos `p`, `a` e `e`. A voz precisa pertencer ao idioma escolhido; uma voz de outro idioma gera erro.
 
-## Interface interativa (TUI)
-
-A TUI abre quando você executa sem argumentos em um terminal interativo, ou
-quando usa `--tui`.
-
-Fluxo:
-
-1. Escolha do idioma.
-2. Escolha da voz disponível para o idioma.
-3. Definição da velocidade.
-4. Seleção dos arquivos Markdown, com todos marcados por padrão.
-5. Exibição do planejamento.
-6. Confirmação para iniciar, exceto com `--yes`.
-
-Os valores fornecidos por argumento não são perguntados novamente. Se você
-informar `--idioma en`, a voz padrão será `af_heart`; se também informar
-`--voz`, ela será preservada ao trocar o idioma na interface.
-
-Use as setas e `Enter` para navegar. `Ctrl+C` cancela a operação e retorna o
-código `130`. Se a TUI for solicitada sem terminal interativo, a aplicação
-mostra um erro e orienta usar `--cli`.
-
-## Entrada e saída
+## 📁 Entrada e Saída
 
 ### Entrada
 
-O wrapper `run.sh` usa por padrão a pasta atual do host e a monta como somente
-leitura em `/app/input`:
+O wrapper usa por padrão a pasta atual do host, montada como somente leitura em `/app/input`:
 
 ```text
 pasta-de-entrada/          (host, /app/input no contêiner)
@@ -273,23 +205,17 @@ pasta-de-entrada/          (host, /app/input no contêiner)
 
 Regras de listagem:
 
-- Apenas arquivos com extensão `.md`, sem diferenciar maiúsculas de minúsculas.
-- A busca é recursiva.
-- Arquivos e diretórios ocultos são ignorados.
-- O diretório `audios_gerados/` é ignorado.
-- Links simbólicos de diretórios não são seguidos.
-- A ordem é estável e não diferencia maiúsculas de minúsculas.
+- Apenas arquivos `.md`, sem diferenciar maiúsculas de minúsculas;
+- Busca recursiva;
+- Arquivos e diretórios ocultos, `audios_gerados/` e links simbólicos de diretórios são ignorados;
+- Ordem estável e sem diferenciar maiúsculas de minúsculas;
+- Os arquivos devem estar em UTF-8 (BOM opcional).
 
-`--files` aceita caminhos relativos à raiz de entrada. Caminhos absolutos,
-segmentos `..` e caminhos que escapem da raiz são rejeitados. O arquivo precisa
-existir, ser um arquivo regular e ter extensão `.md`.
-
-Os Markdown devem estar em UTF-8. Um BOM UTF-8 é aceito; arquivos em outra
-codificação geram falha naquele arquivo.
+Com `--files`, caminhos absolutos, segmentos `..` e qualquer caminho que fuja da raiz são rejeitados.
 
 ### Saída
 
-A saída fica em `audios_gerados/`, ao lado do projeto, montada em `/app/output`:
+A saída fica em `audios_gerados/`, montada em `/app/output`:
 
 ```text
 audios_gerados/
@@ -299,118 +225,18 @@ audios_gerados/
 └── falhas.txt          # somente quando houver falhas
 ```
 
-Os nomes são planos: subdiretórios não são reproduzidos na saída.
-`partes/introducao.md` gera `audios_gerados/introducao.mp3`.
+Os nomes são planos: `partes/introducao.md` gera `audios_gerados/introducao.mp3`. O MP3 é gravado primeiro em um arquivo temporário e substituído de forma atômica.
 
-O MP3 é gravado primeiro em um arquivo temporário e substituído de forma
-atômica. Um MP3 final só aparece depois que a conversão e a gravação terminam
-com sucesso.
+### Regras para arquivos existentes, duplicados e falhas
 
-### Como regenerar um MP3
+- **MP3 existente**: é pulado com `pulado (já existe): o .mp3 não foi alterado.` Para regenerar, apague o arquivo e converta novamente;
+- **Nomes de saída duplicados**: o primeiro é convertido e os demais são pulados com `pulado (nome de saída já existe)`. O resumo mostra as duas origens completas;
+- **Falhas**: não interrompem os demais arquivos. Se houver pelo menos uma, é criado `audios_gerados/falhas.txt`, uma linha por falha no formato `nome.md — motivo curto` (até 160 caracteres). Sem falhas, um relatório antigo é removido;
+- **Interrupção**: `Ctrl+C` em qualquer etapa remove o temporário, não deixa MP3 parcial, marca o arquivo atual e os seguintes como pendentes, exibe o resumo parcial e retorna `130` sem traceback.
 
-Um MP3 existente não é sobrescrito. Para regenerar, apague o arquivo desejado
-e execute a conversão novamente:
+## 🔧 Configuração
 
-```bash
-rm audios_gerados/texto.mp3
-INPUT_DIR="$HOME/meus-textos" ./run.sh --files texto.md --yes
-```
-
-## Arquivos existentes, duplicados e falhas
-
-### MP3 já existente
-
-Se `texto.mp3` já existe, o arquivo é pulado com a mensagem:
-
-```text
-pulado (já existe): o .mp3 não foi alterado.
-```
-
-O MP3 existente permanece exatamente como estava.
-
-### Nomes de saída duplicados
-
-Como a saída é plana, dois Markdown com o mesmo nome-base disputam o mesmo MP3:
-
-```text
-docs/a/texto.md
-docs/b/texto.md
-```
-
-O primeiro é convertido para `texto.mp3`. O segundo é pulado com a mensagem:
-
-```text
-pulado (nome de saída já existe): o .mp3 não foi alterado.
-```
-
-O resumo mostra as duas origens completas, tanto a origem anterior quanto a
-origem duplicada. Se o MP3 já existia antes da execução, o primeiro arquivo
-recebe `pulado (já existe)` e os demais com o mesmo nome recebem
-`pulado (nome de saída já existe)`.
-
-### Falhas
-
-Uma falha em um arquivo não interrompe os demais. Ao final, o resumo mostra
-cada falha com o motivo. Se houver pelo menos uma falha, é criado:
-
-```text
-audios_gerados/falhas.txt
-```
-
-Formato:
-
-```text
-nome.md — motivo curto
-```
-
-Cada falha ocupa uma linha. O motivo tem no máximo 160 caracteres e quebras de
-linha são convertidas em espaço. O relatório é escrito de forma atômica.
-
-Quando não há falhas, um `falhas.txt` antigo é removido. O código de saída será
-`1` se alguma falha tiver ocorrido.
-
-As falhas mais comuns são:
-
-- arquivo inexistente ou caminho inválido em `--files`;
-- extensão diferente de `.md`;
-- arquivo que não está em UTF-8;
-- texto vazio depois da limpeza;
-- problema ao carregar o modelo Kokoro;
-- falha na síntese ou na conversão com ffmpeg;
-- impossibilidade de gravar o MP3.
-
-## Progresso e interrupção
-
-Durante a conversão a CLI/TUI mostra duas barras:
-
-- **Geral**: arquivos concluídos em relação ao total selecionado;
-- **Arquivo atual**: trechos sintetizados do arquivo em processamento.
-
-`Ctrl+C` é tratado em qualquer etapa, inclusive durante o carregamento do
-modelo Kokoro. A aplicação:
-
-- remove o MP3 temporário da gravação em andamento;
-- não deixa MP3 final parcial;
-- marca o arquivo atual e os seguintes como pendentes;
-- exibe o resumo parcial;
-- retorna o código `130`, sem traceback.
-
-## Códigos de saída
-
-| Código | Significado |
-| --- | --- |
-| `0` | Conversão concluída sem falhas; também pode indicar que não havia arquivos. |
-| `1` | Houve uma ou mais falhas, ou ocorreu um erro de aplicação. |
-| `2` | Erro de uso da CLI, como opção inválida ou argumento ausente. |
-| `130` | Operação interrompida por `Ctrl+C`. |
-
-Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
-
-## Configuração
-
-A configuração externa fica em `config/` e é montada como somente leitura em
-`/app/config`. Edite os arquivos no host e execute novamente; não é necessário
-rebuildar a imagem.
+A configuração externa fica em `config/`, montada como somente leitura em `/app/config`. Edite no host e execute novamente; não é necessário rebuildar a imagem.
 
 ### `config/audio.json`
 
@@ -423,22 +249,15 @@ Define as pausas em milissegundos:
 }
 ```
 
-Regras:
-
-- Os dois valores são obrigatórios e devem ser inteiros.
-- `pausa_paragrafo_ms` deve estar entre 300 e 500.
-- `pausa_sentenca_ms` deve estar entre 50 e 299.
-- A pausa entre sentenças deve ser menor que a pausa entre parágrafos.
-- Chaves desconhecidas ou ausentes geram erro de configuração.
-
-A pausa entre parágrafos é inserida entre trechos de parágrafos diferentes; a
-pausa entre sentenças, entre sentenças do mesmo parágrafo. O último trecho não
-recebe pausa adicional.
+- Ambos os valores são obrigatórios, inteiros e únicos;
+- `pausa_paragrafo_ms` entre 300 e 500;
+- `pausa_sentenca_ms` entre 50 e 299;
+- A pausa entre sentenças deve ser menor que a de parágrafos;
+- Chaves desconhecidas ou ausentes geram erro.
 
 ### `config/simbolos_removidos.txt`
 
-Lista os símbolos e sequências removidos na limpeza final. O formato é uma
-entrada por linha:
+Lista os símbolos removidos na limpeza final, uma entrada por linha:
 
 ```text
 # Linhas iniciadas por # são comentários.
@@ -446,15 +265,7 @@ entrada por linha:
 &nbsp;
 ```
 
-Regras:
-
-- Linhas em branco e linhas iniciadas por `#` são comentários.
-- Para remover o próprio caractere `#`, use `\#`.
-- Para remover uma barra invertida literal, use `\\`.
-- A ordem do arquivo não importa: entradas mais longas são aplicadas primeiro,
-  evitando quebrar sequências como `&nbsp;`.
-- Hífen, apóstrofo e sublinhado não são removidos por padrão, pois podem fazer
-  parte de palavras, contrações e nomes.
+Use `\#` para remover o caractere `#` e `\\` para remover uma barra invertida literal. Entradas mais longas são aplicadas primeiro, preservando sequências como `&nbsp;`. Hífen, apóstrofo e sublinhado não são removidos por padrão.
 
 ### `config/abreviacoes_<idioma>.txt`
 
@@ -471,202 +282,35 @@ Dr.=Doutor
 pág.=página
 ```
 
-Regras:
+As chaves não diferenciam maiúsculas de minúsculas e devem ser únicas. Linhas iniciadas por `#` são comentários. Chave ou forma falada vazia gera erro com o número da linha. O arquivo do idioma escolhido precisa existir e não pode estar vazio.
 
-- Uma entrada por linha, no formato `chave=forma falada`.
-- Linhas iniciadas por `#` são comentários.
-- As chaves não diferenciam maiúsculas de minúsculas.
-- Cada chave deve ser única no arquivo.
-- Chave ou forma falada vazia gera erro com o número da linha.
-- O arquivo do idioma escolhido precisa existir e não pode estar vazio.
+## 🧠 Como o pipeline funciona
 
-As abreviações são expandidas antes da remoção final de símbolos e antes da
-segmentação em trechos.
+1. **Seleção**: a CLI/TUI lista os `.md` ou resolve os caminhos de `--files`;
+2. **Leitura**: o Markdown é lido em UTF-8 (com BOM opcional);
+3. **Limpeza estrutural** (`app/cleaner.py`): remove front matter, blocos de código, HTML estrutural, títulos, listas, tabelas, links, imagens, emojis e outras marcas de Markdown, preservando código inline;
+4. **Normalização** (`app/normalizer.py`): expande abreviações e converte ordinais, moedas, porcentagens, intervalos, números e decimais para palavras;
+5. **Limpeza final de símbolos** (`app/cleaner.py`): aplica `config/simbolos_removidos.txt`;
+6. **Segmentação** (`app/chunking.py`): divide o texto em trechos de até 400 caracteres e associa a pausa posterior de cada trecho;
+7. **Síntese** (`app/tts.py`): usa Kokoro em CPU, reutilizando uma instância do pipeline por idioma durante a fila;
+8. **Áudio** (`app/audio.py`): concatena os trechos com silêncio, grava um WAV temporário, converte para MP3 mono/24 kHz/128 kbps com ffmpeg e substitui o destino atomicamente;
+9. **Fila** (`app/fila.py`): processa os arquivos em ordem, isola falhas, pula MP3 existentes, detecta duplicados, grava `falhas.txt` e trata `Ctrl+C`;
+10. **Interface** (`app/cli.py`, `app/tui.py`): mostra planejamento, progresso e resumo, e devolve o código de saída.
 
-## Como o pipeline funciona
+Durante a conversão são exibidas duas barras: **Geral** (arquivos concluídos em relação ao total) e **Arquivo atual** (trechos sintetizados do arquivo em processamento).
 
-1. **Seleção**: a CLI/TUI lista os `.md` ou resolve os caminhos de `--files`.
-2. **Leitura**: o Markdown é lido em UTF-8 (com BOM opcional).
-3. **Limpeza estrutural** (`app/cleaner.py`): remove front matter, blocos de
-   código, HTML estrutural, títulos, listas, tabelas, links, imagens, emojis e
-   outras marcas de Markdown, preservando o texto falado.
-4. **Normalização** (`app/normalizer.py`): expande abreviações e converte
-   ordinais, moedas, porcentagens, intervalos, números e decimais para palavras.
-5. **Limpeza final de símbolos** (`app/cleaner.py`): aplica a lista de
-   `config/simbolos_removidos.txt`.
-6. **Segmentação** (`app/chunking.py`): divide o texto em trechos de até 400
-   caracteres e associa a pausa posterior de cada trecho.
-7. **Síntese** (`app/tts.py`): usa Kokoro em CPU, com uma instância do pipeline
-   reutilizada por idioma durante a fila.
-8. **Áudio** (`app/audio.py`): concatena os trechos com silêncio, grava um WAV
-   temporário, converte para MP3 mono/24 kHz/128 kbps com ffmpeg e substitui o
-   destino de forma atômica.
-9. **Fila** (`app/fila.py`): processa os arquivos em ordem, isola falhas, pula
-   MP3 existentes, detecta duplicados, grava `falhas.txt` e trata `Ctrl+C`.
-10. **Interface** (`app/cli.py`, `app/tui.py`): mostra planejamento, progresso e
-    resumo, e devolve o código de saída.
+## 🚦 Códigos de saída
 
-## Testes
+| Código | Significado |
+| --- | --- |
+| `0` | Conversão concluída sem falhas; também pode indicar que não havia arquivos. |
+| `1` | Houve uma ou mais falhas, ou ocorreu um erro de aplicação. |
+| `2` | Erro de uso da CLI, como opção inválida ou argumento ausente. |
+| `130` | Operação interrompida por `Ctrl+C`. |
 
-A suíte automatizada é executada dentro da imagem Docker:
+Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 
-```bash
-docker compose run --rm app pytest
-```
-
-Para uma saída mais curta:
-
-```bash
-docker compose run --rm app pytest -q
-```
-
-Estado atual: **455 testes aprovados**.
-
-Os testes não carregam o modelo Kokoro nem chamam ffmpeg real. A síntese usa um
-pipeline falso e a gravação usa um executor injetado. Isso permite testar a
-seleção de arquivos, a fila, os duplicados, as falhas, o progresso, a CLI, a TUI
-e os códigos de saída sem depender de rede ou de áudio real.
-
-O caminho real já foi exercitado em um smoke test curto: um Markdown em pt-BR
-gerou um MP3 mono de 4,6 s a 128 kbps. Isso valida a integração básica, mas não
-substitui uma bateria ampla com textos longos, outros idiomas e falhas reais.
-
-### Teste manual com Kokoro e ffmpeg reais
-
-Para validar o caminho completo em uma pasta de teste:
-
-```bash
-mkdir -p /tmp/entrada-teste
-printf '# Teste\n\nEsta é uma frase curta para validar a síntese.\n' \
-  > /tmp/entrada-teste/teste.md
-
-INPUT_DIR=/tmp/entrada-teste ./run.sh --files teste.md --yes
-```
-
-O primeiro teste real pode demorar, porque o modelo Kokoro é baixado para
-`.cache/huggingface/`. O MP3 deve aparecer em `audios_gerados/teste.mp3`.
-
-Também existe o utilitário manual `scripts/testar_sintese.py`, mantido para
-diagnóstico de um único arquivo:
-
-```bash
-INPUT_DIR=/tmp/entrada-teste \
-  docker compose run --rm app python -m scripts.testar_sintese teste.md
-```
-
-Ele usa `/app/input` e `/app/output` e também carrega o Kokoro real. Para o fluxo
-normal, prefira a CLI: ela inclui fila, progresso, tratamento de duplicados,
-relatório de falhas e resumo.
-
-## Limitações
-
-- CSS solto fora de `<style>` e fora de blocos de código não é tratado pelo
-  sanitizador. Esse conteúdo pode permanecer no texto falado; evite esse tipo
-  de entrada.
-- Apenas arquivos `.md` são aceitos. PDF, HTML, DOCX e imagens não são
-  convertidos.
-- Os arquivos precisam estar em UTF-8.
-- A saída é plana. Dois arquivos com o mesmo nome-base não geram dois MP3; o
-  segundo é pulado e o resumo informa as origens.
-- MP3 existentes não são sobrescritos; é necessário apagá-los para regenerar.
-- Arquivos e diretórios ocultos não são listados automaticamente.
-- `--files` aceita somente caminhos relativos à raiz de entrada.
-- O processamento é em CPU e pode ser lento em textos longos e na primeira
-  execução, enquanto o modelo é carregado.
-- A qualidade da pronúncia depende do Kokoro, do G2P de cada idioma e das
-  abreviações configuradas.
-- A suíte automatizada usa dublês; a conversão real com Kokoro e ffmpeg deve ser
-  validada no ambiente de destino com o teste manual acima.
-
-## Solução de problemas
-
-### “Docker não foi encontrado” ou “Docker Compose não está disponível”
-
-Instale o Docker Engine e o plugin Compose v2. Confira com:
-
-```bash
-docker --version
-docker compose version
-```
-
-### A TUI não abre
-
-A TUI exige `stdin` e `stdout` interativos. Em terminal sem TTY, use:
-
-```bash
-./run.sh --cli --yes
-```
-
-Se você pediu `--tui` explicitamente sem TTY, a aplicação retorna erro com essa
-orientação.
-
-### “Nenhum arquivo Markdown encontrado”
-
-Confira a pasta de entrada:
-
-```bash
-INPUT_DIR="$PWD" ./run.sh --cli --yes
-```
-
-Lembre que arquivos ocultos, o diretório `audios_gerados/` e links simbólicos
-não entram na listagem automática.
-
-### “Arquivo de entrada não encontrado” ou caminho absoluto rejeitado
-
-`--files` é relativo à raiz de entrada. Se a entrada é `$HOME/meus-textos`, use:
-
-```bash
-INPUT_DIR="$HOME/meus-textos" ./run.sh --files sub/texto.md --yes
-```
-
-Não use `/home/...` nem `../` em `--files`.
-
-### O MP3 não foi gerado
-
-Verifique:
-
-- se há `audios_gerados/falhas.txt` e qual é o motivo registrado;
-- se o Markdown tem texto falado depois da limpeza;
-- se o arquivo está em UTF-8;
-- se há espaço livre em disco;
-- se o modelo Kokoro foi baixado corretamente.
-
-### O MP3 foi pulado
-
-Provavelmente já existe um arquivo com o mesmo nome em `audios_gerados/`.
-Apague o MP3 e execute novamente. Se o motivo for
-`pulado (nome de saída já existe)`, há outro Markdown com o mesmo nome-base;
-veja as origens no resumo.
-
-### Os arquivos de saída pertencem a `root`
-
-Use `./run.sh`, que exporta `UID` e `GID`. Se você executou o compose
-diretamente, confira as permissões de `audios_gerados/` e do cache.
-
-### A primeira execução demora ou tenta acessar a internet
-
-É esperado: o Kokoro precisa baixar o modelo. O cache fica em
-`.cache/huggingface/` e é reutilizado nas próximas execuções. Não apague esse
-diretório se quiser evitar o download novamente.
-
-### Avisos do PyTorch/Kokoro em inglês
-
-Alguns avisos vêm de bibliotecas externas (por exemplo, do G2P de inglês) e
-podem aparecer no `stderr`. Eles não impedem a conversão. As mensagens da
-aplicação e os resumos continuam em português.
-
-## Arquivos legados
-
-Os arquivos abaixo são preservados, mas não fazem parte do fluxo oficial em
-Docker:
-
-- `md_para_mp3.py`: script standalone antigo, com instalação manual de
-  dependências. Use `python -m app` via Docker para o fluxo atual.
-- `script.md`: anotação pessoal de comando antigo, mantida como referência.
-
-Eles são excluídos da imagem Docker por `.dockerignore`.
-
-## Estrutura do projeto
+## 📁 Estrutura do Projeto
 
 ```text
 .
@@ -703,8 +347,108 @@ Eles são excluídos da imagem Docker por `.dockerignore`.
 └── PROGRESSO.md
 ```
 
-Diretórios gerados em tempo de execução:
+Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo) e `config/` (configuração editável no host).
 
-- `audios_gerados/`: MP3 e, quando necessário, `falhas.txt`.
-- `.cache/huggingface/`: cache persistente do modelo.
-- `config/`: configuração editável no host.
+## 🧪 Testes
+
+A suíte automatizada é executada dentro da imagem Docker:
+
+```bash
+docker compose run --rm app pytest
+```
+
+Para uma saída mais curta:
+
+```bash
+docker compose run --rm app pytest -q
+```
+
+Estado atual: **455 testes aprovados**.
+
+Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
+
+### Teste manual com Kokoro e ffmpeg reais
+
+Para validar o caminho completo em uma pasta de teste:
+
+```bash
+mkdir -p /tmp/entrada-teste
+printf '# Teste\n\nEsta é uma frase curta para validar a síntese.\n' \
+  > /tmp/entrada-teste/teste.md
+
+INPUT_DIR=/tmp/entrada-teste ./run.sh --files teste.md --yes
+```
+
+O primeiro teste real pode demorar porque o modelo Kokoro é baixado para `.cache/huggingface/`. O MP3 deve aparecer em `audios_gerados/teste.mp3`.
+
+Também existe o utilitário manual `scripts/testar_sintese.py`:
+
+```bash
+INPUT_DIR=/tmp/entrada-teste \
+  docker compose run --rm app python -m scripts.testar_sintese teste.md
+```
+
+Para o fluxo normal, prefira a CLI: ela inclui fila, progresso, tratamento de duplicados, relatório de falhas e resumo.
+
+## 🩺 Solução de Problemas
+
+- **“Docker não foi encontrado” ou “Docker Compose não está disponível”**: instale Docker Engine e Compose v2 e confira com `docker --version` e `docker compose version`;
+- **A TUI não abre**: ela exige `stdin`/`stdout` interativos. Em terminal sem TTY, use `./run.sh --cli --yes`;
+- **“Nenhum arquivo Markdown encontrado”**: confira a pasta de entrada com `INPUT_DIR="$PWD" ./run.sh --cli --yes`. Arquivos ocultos, `audios_gerados/` e links simbólicos não entram na listagem;
+- **“Arquivo de entrada não encontrado”**: `--files` é relativo à raiz de entrada; não use caminhos absolutos nem `../`;
+- **O MP3 não foi gerado**: verifique `audios_gerados/falhas.txt`, se o Markdown tem texto falado após a limpeza, se está em UTF-8, se há espaço em disco e se o modelo Kokoro foi baixado;
+- **O MP3 foi pulado**: já existe um arquivo com o mesmo nome em `audios_gerados/`. Apague-o e execute novamente. Se o motivo for `pulado (nome de saída já existe)`, há outro Markdown com o mesmo nome-base; veja as origens no resumo;
+- **Os arquivos de saída pertencem a `root`**: use `./run.sh`, que exporta `UID` e `GID`. Se executou o Compose diretamente, confira as permissões de `audios_gerados/` e do cache;
+- **A primeira execução demora ou acessa a internet**: é esperado; o Kokoro baixa o modelo para `.cache/huggingface/`, reutilizado nas próximas execuções;
+- **Avisos do PyTorch/Kokoro em inglês**: vêm de bibliotecas externas e não impedem a conversão; as mensagens da aplicação continuam em português.
+
+## ⚠️ Limitações
+
+- CSS solto fora de `<style>` e de blocos de código não é tratado pelo sanitizador e pode permanecer no texto falado;
+- Apenas `.md` é aceito; PDF, HTML, DOCX e imagens não são convertidos;
+- Os arquivos precisam estar em UTF-8;
+- A saída é plana: dois arquivos com o mesmo nome-base não geram dois MP3;
+- MP3 existentes não são sobrescritos; é necessário apagá-los para regenerar;
+- `--files` aceita somente caminhos relativos à raiz de entrada;
+- O processamento é em CPU e pode ser lento em textos longos e na primeira execução;
+- A qualidade da pronúncia depende do Kokoro, do G2P de cada idioma e das abreviações configuradas.
+
+## 🛠️ Tecnologias Utilizadas
+
+- Python 3 com **Kokoro TTS** e **PyTorch (CPU)**
+- **Rich** e **InquirerPy** para TUI e progresso
+- **NumPy**, **SoundFile** e **ffmpeg** para áudio
+- **num2words** e **Misaki/spaCy** para normalização e G2P
+- **Docker** e **Docker Compose**
+- **pytest** para testes automatizados
+
+## 🗂️ Arquivos legados
+
+Os arquivos abaixo são preservados, mas não fazem parte do fluxo oficial em Docker (e são excluídos da imagem por `.dockerignore`):
+
+- `md_para_mp3.py`: script standalone antigo, com instalação manual de dependências;
+- `script.md`: anotação pessoal de comando antigo, mantida como referência.
+
+## 📝 Licença
+
+Este projeto está sob a licença MIT (veja [`LICENSE`](LICENSE)). Você pode usar, modificar e distribuir livremente, inclusive para uso comercial e privado.
+
+## 🤝 Como Contribuir
+
+Sua contribuição é muito importante para este projeto! Você pode ajudar de várias formas:
+
+- ⭐ **Dê uma estrela no repositório** — isso nos motiva a continuar!
+- 🔖 **Adicione aos favoritos** — para acompanhar as atualizações;
+- 🐛 **Reporte problemas** — abra uma issue descrevendo o que encontrou;
+- ✍️ **Sugira melhorias** — todo feedback é bem-vindo! Abra uma issue ou envie uma sugestão;
+- 📧 **Entre em contato** — tem sugestões, dúvidas ou encontrou algum erro? Envie um email para: nilton.f.o.junior@gmail.com
+
+## 🌟 Agradecimentos
+
+Obrigado por usar o **FalaTexto**! Se este recurso te ajudou, considere dar uma ⭐ no repositório para acompanhar as novas funcionalidades e melhorias.
+
+---
+
+<p align="center">
+  "A beleza que vive no ato de compartilhar algo com o outro." - Monja Coen
+</p>
