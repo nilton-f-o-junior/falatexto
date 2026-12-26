@@ -7,6 +7,7 @@ from pathlib import Path
 
 from rich.console import Console
 
+from app.estagios import EstagioConversao
 from app.fila import ResultadoArquivo, StatusArquivo
 from app.progresso import BarraProgresso
 
@@ -74,6 +75,37 @@ def test_progresso_do_arquivo_atualiza_as_duas_barras() -> None:
     assert progresso.tarefas[2]["visible"] is True
 
 
+def test_estagios_atualizam_descricao_da_barra_atual() -> None:
+    progresso = ProgressoFalso()
+    barra = BarraProgresso(_console(), progresso=progresso)  # type: ignore[arg-type]
+    barra.iniciar(1)
+
+    barra.ao_estagio(EstagioConversao.LENDO)
+    assert progresso.tarefas[2]["description"] == "Lendo Markdown…"
+    assert progresso.tarefas[2]["visible"] is True
+    assert progresso.tarefas[2]["total"] == 1
+
+    barra.ao_estagio(EstagioConversao.CARREGANDO_MODELO)
+    assert (
+        progresso.tarefas[2]["description"]
+        == "Carregando modelo Kokoro…"
+    )
+
+    barra.ao_inicio_arquivo(Path("texto.md"), 1, 1, 4)
+    barra.ao_estagio(EstagioConversao.SINTETIZANDO)
+    assert (
+        progresso.tarefas[2]["description"]
+        == "Sintetizando: texto.md"
+    )
+
+    barra.ao_estagio(EstagioConversao.GRAVANDO)
+    assert (
+        progresso.tarefas[2]["description"]
+        == "Gravando MP3: texto.md"
+    )
+    assert progresso.atualizacoes[-1][1].get("refresh") is True
+
+
 def test_resultado_avanca_geral_e_esconde_barra_do_arquivo() -> None:
     progresso = ProgressoFalso()
     barra = BarraProgresso(_console(), progresso=progresso)  # type: ignore[arg-type]
@@ -115,8 +147,12 @@ def test_parar_e_idempotente() -> None:
 def test_barra_funciona_com_progress_real_sem_terminal() -> None:
     barra = BarraProgresso(_console())
     barra.iniciar(1)
+    barra.ao_estagio(EstagioConversao.LENDO)
     barra.ao_inicio_arquivo(Path("texto.md"), 1, 1, 2)
+    barra.ao_estagio(EstagioConversao.CARREGANDO_MODELO)
+    barra.ao_estagio(EstagioConversao.SINTETIZANDO)
     barra.ao_progresso_trecho(Path("texto.md"), 1, 2)
+    barra.ao_estagio(EstagioConversao.GRAVANDO)
     barra.ao_resultado(
         ResultadoArquivo(
             Path("texto.md"),

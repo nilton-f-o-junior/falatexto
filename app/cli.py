@@ -30,6 +30,7 @@ from .caminhos import (
 )
 from .configuracao import diretorio_config_padrao, validar_velocidade
 from .erros import ErroAplicacao
+from .estagios import EstagioConversao
 from .fila import (
     CODIGO_FALHAS,
     CODIGO_INTERROMPIDO,
@@ -325,6 +326,11 @@ class _EncaminhadorProgresso:
                 total_trechos,
             )
 
+    def ao_estagio(self, estagio: EstagioConversao) -> None:
+        barra = self._barra
+        if barra is not None:
+            barra.ao_estagio(estagio)
+
 
 class SessaoConversao:
     """Reutiliza filas e sintetizadores entre conversões da mesma sessão.
@@ -390,6 +396,7 @@ class SessaoConversao:
                 ao_progresso=encaminhador.ao_resultado,
                 ao_inicio_arquivo=encaminhador.ao_inicio_arquivo,
                 ao_progresso_trecho=encaminhador.ao_progresso_trecho,
+                ao_estagio=encaminhador.ao_estagio,
             )
             entrada = (fila, encaminhador)
             self._entradas[chave] = entrada
@@ -519,6 +526,7 @@ def executar_conversao(
                 ao_progresso=barra.ao_resultado,
                 ao_inicio_arquivo=barra.ao_inicio_arquivo,
                 ao_progresso_trecho=barra.ao_progresso_trecho,
+                ao_estagio=barra.ao_estagio,
             )
         resultado = fila.processar(arquivos)
     except KeyboardInterrupt:

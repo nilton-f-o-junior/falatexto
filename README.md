@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
-    <img src="https://img.shields.io/badge/Testes-495 aprovados-10b981" alt="Testes">
+    <img src="https://img.shields.io/badge/Testes-501 aprovados-10b981" alt="Testes">
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
@@ -288,7 +288,7 @@ As chaves não diferenciam maiúsculas de minúsculas e devem ser únicas. Linha
 9. **Fila** (`app/fila.py`): processa os arquivos em ordem, isola falhas, pula MP3 existentes, detecta duplicados, grava `falhas.txt` e trata `Ctrl+C`;
 10. **Interface** (`app/cli.py`, `app/tui.py`): mostra planejamento, progresso e resumo, e devolve o código de saída.
 
-Durante a conversão são exibidas duas barras: **Geral** (arquivos concluídos em relação ao total) e **Arquivo atual** (trechos sintetizados do arquivo em processamento).
+Durante a conversão são exibidas duas barras: **Geral** (arquivos concluídos em relação ao total) e **Arquivo atual** (trechos sintetizados do arquivo em processamento). A barra do arquivo atual também mostra o estágio em andamento (`Lendo Markdown…`, `Carregando modelo Kokoro…`, `Sintetizando…` e `Gravando MP3…`), deixando visível a espera na primeira carga do modelo.
 
 ## 🚦 Códigos de saída
 
@@ -310,7 +310,8 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 │   ├── cli.py             # parser, execução, progresso e resumo
 │   ├── tui.py             # interface interativa com InquirerPy
 │   ├── fila.py            # fila, duplicados, falhas e Ctrl+C
-│   ├── progresso.py       # barras Rich
+│   ├── progresso.py       # barras Rich e estágios
+│   ├── estagios.py        # estágios emitidos durante a conversão
 │   ├── tts.py             # Kokoro e síntese por trechos
 │   ├── audio.py           # WAV temporário, ffmpeg e gravação atômica
 │   ├── cleaner.py         # limpeza de Markdown/HTML/CSS
@@ -355,7 +356,7 @@ Para uma saída mais curta:
 docker compose run --rm app pytest -q
 ```
 
-Estado atual: **495 testes aprovados**.
+Estado atual: **501 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 

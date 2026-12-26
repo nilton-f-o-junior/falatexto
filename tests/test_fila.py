@@ -18,6 +18,7 @@ import pytest
 from app.chunking import Trecho
 from app.configuracao import Configuracao
 from app.erros import ErroGravacao
+from app.estagios import CallbackEstagio, EstagioConversao
 from app.fila import (
     CODIGO_FALHAS,
     CODIGO_INTERROMPIDO,
@@ -46,13 +47,23 @@ class SintetizadorFalso:
         voz: str | None = None,
         velocidade: float = 1.0,
         falhar_em: str | None = None,
+        ao_estagio: CallbackEstagio | None = None,
     ) -> None:
         self.configuracao = configuracao
         self.voz = voz
         self.velocidade = velocidade
         self.falhar_em = falhar_em
+        self.ao_estagio = ao_estagio
+        self.modelo_carregado = False
         self.chamadas: list[tuple[Trecho, ...]] = []
         self.trechos: list[Trecho] = []
+
+    def carregar_modelo(self) -> None:
+        if self.modelo_carregado:
+            return
+        self.modelo_carregado = True
+        if self.ao_estagio is not None:
+            self.ao_estagio(EstagioConversao.CARREGANDO_MODELO)
 
     def sintetizar_trechos(
         self,
@@ -89,6 +100,7 @@ class FabricaSintetizadores:
         configuracao: Configuracao,
         voz: str | None = None,
         velocidade: float = 1.0,
+        ao_estagio: CallbackEstagio | None = None,
     ) -> SintetizadorFalso:
         self.criacoes.append(configuracao.idioma.chave)
         instancia = SintetizadorFalso(
@@ -96,6 +108,7 @@ class FabricaSintetizadores:
             voz=voz,
             velocidade=velocidade,
             falhar_em=self.falhar_em,
+            ao_estagio=ao_estagio,
         )
         self.instancias.append(instancia)
         return instancia
@@ -522,6 +535,35 @@ def test_fila_emite_inicio_e_progresso_por_trecho(
         (entrada.resolve(), 2, 2),
     ]
     assert resultados == [resultado.resultados[0]]
+
+
+def test_fila_emite_estagios_de_conversao(
+    tmp_path: Path,
+    fabrica: FabricaSintetizadores,
+    salvar: SalvarFalso,
+) -> None:
+    primeiro = criar_markdown(tmp_path / "entrada" / "primeiro.md", "Um.")
+    segundo = criar_markdown(tmp_path / "entrada" / "segundo.md", "Dois.")
+    estagios: list[EstagioConversao] = []
+    fila = criar_fila(
+        tmp_path,
+        fabrica=fabrica,
+        salvar=salvar,
+        ao_estagio=estagios.append,
+    )
+
+    resultado = fila.processar([primeiro, segundo])
+
+    assert resultado.sucesso is True
+    assert estagios == [
+        EstagioConversao.LENDO,
+        EstagioConversao.CARREGANDO_MODELO,
+        EstagioConversao.SINTETIZANDO,
+        EstagioConversao.GRAVANDO,
+        EstagioConversao.LENDO,
+        EstagioConversao.SINTETIZANDO,
+        EstagioConversao.GRAVANDO,
+    ]
 
 
 def test_fila_vazia_nao_cria_relatorio(

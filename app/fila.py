@@ -42,6 +42,7 @@ from .erros import (
     ErroSaida,
     ErroTextoVazio,
 )
+from .estagios import CallbackEstagio, EstagioConversao
 from .idiomas import Idioma, obter_idioma
 from .normalizer import normalizar
 from .tts import Sintetizador
@@ -334,6 +335,7 @@ class Fila:
         ao_progresso: Callable[[ResultadoArquivo], None] | None = None,
         ao_inicio_arquivo: InicioArquivo | None = None,
         ao_progresso_trecho: ProgressoTrechoArquivo | None = None,
+        ao_estagio: CallbackEstagio | None = None,
     ) -> None:
         configuracao_inicial: Configuracao | None = None
         if isinstance(idioma, Configuracao):
@@ -361,8 +363,13 @@ class Fila:
         self._ao_progresso = ao_progresso
         self._ao_inicio_arquivo = ao_inicio_arquivo
         self._ao_progresso_trecho = ao_progresso_trecho
+        self._ao_estagio = ao_estagio
         self._configuracoes: dict[str, Configuracao] = {}
         self._sintetizadores: dict[str, Sintetizador] = {}
+
+    def _notificar_estagio(self, estagio: EstagioConversao) -> None:
+        if self._ao_estagio is not None:
+            self._ao_estagio(estagio)
 
     def _obter_configuracao(self, idioma: Idioma) -> Configuracao:
         chave = idioma.chave
@@ -390,11 +397,19 @@ class Fila:
         if sintetizador is not None:
             return sintetizador
 
-        sintetizador = self._fabrica_sintetizador(
-            configuracao,
-            voz=self.voz,
-            velocidade=self.velocidade,
-        )
+        if self._ao_estagio is None:
+            sintetizador = self._fabrica_sintetizador(
+                configuracao,
+                voz=self.voz,
+                velocidade=self.velocidade,
+            )
+        else:
+            sintetizador = self._fabrica_sintetizador(
+                configuracao,
+                voz=self.voz,
+                velocidade=self.velocidade,
+                ao_estagio=self._ao_estagio,
+            )
         self._sintetizadores[chave] = sintetizador
         return sintetizador
 
@@ -407,6 +422,7 @@ class Fila:
         indice: int,
         total_arquivos: int,
     ) -> None:
+        self._notificar_estagio(EstagioConversao.LENDO)
         configuracao = self._obter_configuracao(idioma)
 
         texto = limpar_markdown(_ler_markdown(entrada))
@@ -429,6 +445,11 @@ class Fila:
                 len(trechos),
             )
 
+        carregar_modelo = getattr(sintetizador, "carregar_modelo", None)
+        if callable(carregar_modelo):
+            carregar_modelo()
+
+        self._notificar_estagio(EstagioConversao.SINTETIZANDO)
         if self._ao_progresso_trecho is None:
             audio = sintetizador.sintetizar_trechos(trechos)
         else:
@@ -440,6 +461,7 @@ class Fila:
                 ao_progresso=progresso,
             )
 
+        self._notificar_estagio(EstagioConversao.GRAVANDO)
         self._salvar_mp3(audio, saida)
 
     def _saida_segura(

@@ -29,6 +29,7 @@ from app.fila import (
     ResultadoFila,
     StatusArquivo,
 )
+from app.estagios import EstagioConversao
 from app.idiomas import obter_idioma
 
 DIRETORIO_CONFIG = Path(__file__).resolve().parents[1] / "config"
@@ -67,6 +68,9 @@ class ProgressoFalso:
 
     def ao_resultado(self, resultado: ResultadoArquivo) -> None:
         self.eventos.append(("resultado", resultado))
+
+    def ao_estagio(self, estagio: EstagioConversao) -> None:
+        self.eventos.append(("estagio", estagio))
 
     def parar(self) -> None:
         self.parado = True
@@ -215,6 +219,77 @@ def test_sessao_reutiliza_fila_e_atualiza_barra_de_cada_execucao(
     assert progressos[1].eventos[0][0] == "resultado"
 
 
+class FilaComEstagios(FilaFalsa):
+    def processar(self, arquivos: list[Path]) -> ResultadoFila:
+        self.kwargs["ao_estagio"](EstagioConversao.CARREGANDO_MODELO)
+        return super().processar(arquivos)
+
+
+def test_executar_conversao_encaminha_estagios_para_barra(
+    tmp_path: Path,
+) -> None:
+    entrada = tmp_path / "entrada" / "texto.md"
+    entrada.parent.mkdir(parents=True)
+    entrada.write_text("Conteúdo", encoding="utf-8")
+    console, _ = _console()
+    resultado = _resultado(_conversao(entrada))
+    fabrica_progresso, progressos = _fabrica_progresso()
+
+    def fabrica_fila(**kwargs: Any) -> FilaComEstagios:
+        return FilaComEstagios(resultado=resultado, **kwargs)
+
+    codigo = executar_conversao(
+        [entrada],
+        idioma=obter_idioma("pt-br"),
+        voz="pf_dora",
+        velocidade=1.0,
+        console=console,
+        diretorio_saida=tmp_path / "saida",
+        diretorio_config=DIRETORIO_CONFIG,
+        fabrica_fila=fabrica_fila,
+        fabrica_progresso=fabrica_progresso,
+    )
+
+    assert codigo == CODIGO_SUCESSO
+    assert progressos[0].eventos[0] == (
+        "estagio",
+        EstagioConversao.CARREGANDO_MODELO,
+    )
+
+
+def test_sessao_encaminha_estagios_para_barra_atual(
+    tmp_path: Path,
+) -> None:
+    entrada = tmp_path / "entrada" / "texto.md"
+    entrada.parent.mkdir(parents=True)
+    entrada.write_text("Conteúdo", encoding="utf-8")
+    console, _ = _console()
+    resultado = _resultado(_conversao(entrada))
+    fabrica_progresso, progressos = _fabrica_progresso()
+
+    def fabrica_fila(**kwargs: Any) -> FilaComEstagios:
+        return FilaComEstagios(resultado=resultado, **kwargs)
+
+    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
+    codigo = executar_conversao(
+        [entrada],
+        idioma=obter_idioma("pt-br"),
+        voz="pf_dora",
+        velocidade=1.0,
+        console=console,
+        diretorio_saida=tmp_path / "saida",
+        diretorio_config=DIRETORIO_CONFIG,
+        fabrica_progresso=fabrica_progresso,
+        sessao=sessao,
+    )
+
+    assert codigo == CODIGO_SUCESSO
+    assert progressos[0].eventos[0] == (
+        "estagio",
+        EstagioConversao.CARREGANDO_MODELO,
+    )
+
+
 def test_sessao_cria_fila_quando_configuracao_muda(
     tmp_path: Path,
 ) -> None:
@@ -347,6 +422,7 @@ def test_interrupcao_durante_carga_do_modelo_sem_traceback(
         configuracao: Configuracao,
         voz: str | None = None,
         velocidade: float = 1.0,
+        ao_estagio: object = None,
     ) -> SintetizadorInterrompido:
         return SintetizadorInterrompido()
 

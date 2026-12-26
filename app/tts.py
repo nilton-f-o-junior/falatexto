@@ -31,6 +31,7 @@ from .erros import (
     ErroSintese,
     ErroTextoVazio,
 )
+from .estagios import CallbackEstagio, EstagioConversao
 from .idiomas import Idioma, obter_idioma, validar_voz
 
 FabricaPipeline = Callable[[Idioma], Any]
@@ -108,6 +109,7 @@ class Sintetizador:
         voz: str | None = None,
         velocidade: float | int | str = 1.0,
         fabrica_pipeline: FabricaPipeline | None = None,
+        ao_estagio: CallbackEstagio | None = None,
     ) -> None:
         pausas_configuradas: Pausas | None = None
         if isinstance(idioma, Configuracao):
@@ -122,9 +124,15 @@ class Sintetizador:
             fabrica_pipeline or _criar_pipeline_padrao
         )
         self._pipeline: Any | None = None
+        self._ao_estagio = ao_estagio
+
+    def _notificar_estagio(self, estagio: EstagioConversao) -> None:
+        if self._ao_estagio is not None:
+            self._ao_estagio(estagio)
 
     def _obter_pipeline(self) -> Any:
         if self._pipeline is None:
+            self._notificar_estagio(EstagioConversao.CARREGANDO_MODELO)
             try:
                 self._pipeline = self._fabrica_pipeline(self.idioma)
             except ErroAplicacao:
@@ -135,6 +143,11 @@ class Sintetizador:
                 ) from exc
 
         return self._pipeline
+
+    def carregar_modelo(self) -> None:
+        """Carrega o pipeline Kokoro agora, sem sintetizar áudio."""
+
+        self._obter_pipeline()
 
     def sintetizar(self, texto: str) -> np.ndarray:
         """Sintetiza um trecho e retorna apenas as amostras de áudio."""

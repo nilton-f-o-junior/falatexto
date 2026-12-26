@@ -21,6 +21,7 @@ from app.erros import (
     ErroVelocidade,
     ErroVoz,
 )
+from app.estagios import EstagioConversao
 from app.idiomas import obter_idioma
 from app.tts import (
     KOKORO_REPO_ID,
@@ -81,6 +82,43 @@ def test_pipeline_e_criado_uma_unica_vez_e_reutilizado() -> None:
     assert segundo.tolist() == pytest.approx([0.5])
     assert sintetizador.voz == "pf_dora"
     assert sintetizador.velocidade == 1.0
+
+
+def test_callback_recebe_carregando_modelo_apenas_na_primeira_carga() -> None:
+    pipeline = PipelineFalso()
+    estagios: list[EstagioConversao] = []
+    sintetizador = Sintetizador(
+        "pt-br",
+        fabrica_pipeline=lambda idioma: pipeline,
+        ao_estagio=estagios.append,
+    )
+
+    sintetizador.carregar_modelo()
+    sintetizador.sintetizar("Primeiro")
+    sintetizador.sintetizar("Segundo")
+
+    assert estagios == [EstagioConversao.CARREGANDO_MODELO]
+
+
+def test_carregar_modelo_cria_pipeline_antes_da_sintese() -> None:
+    criacoes: list[str] = []
+    estagios: list[EstagioConversao] = []
+
+    def fabrica(idioma: object) -> PipelineFalso:
+        criacoes.append(idioma.chave)  # type: ignore[attr-defined]
+        return PipelineFalso()
+
+    sintetizador = Sintetizador(
+        "pt-br",
+        fabrica_pipeline=fabrica,
+        ao_estagio=estagios.append,
+    )
+
+    sintetizador.carregar_modelo()
+    sintetizador.sintetizar("Olá")
+
+    assert criacoes == ["pt-br"]
+    assert estagios == [EstagioConversao.CARREGANDO_MODELO]
 
 
 def test_voz_e_velocidade_sao_repassadas_ao_pipeline() -> None:
