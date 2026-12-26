@@ -10,14 +10,18 @@ modelo.
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from InquirerPy import inquirer
+from InquirerPy.utils import get_style
+from prompt_toolkit.completion import CompleteEvent, Completer, Completion
+from prompt_toolkit.document import Document
 from rich.console import Console
 from rich.markup import escape
+from rich.panel import Panel
 
 from .caminhos import (
     caminho_saida_mp3,
@@ -36,6 +40,7 @@ from .cli import (
 )
 from .configuracao import validar_velocidade
 from .erros import ErroAplicacao
+from .estado import ler_ultimo_diretorio_usado, registrar_diretorio_usado
 from .fila import CODIGO_FALHAS, CODIGO_INTERROMPIDO, CODIGO_SUCESSO
 from .idiomas import (
     Idioma,
@@ -48,6 +53,13 @@ from .idiomas import (
 ACAO_CONVERTER = "converter"
 ACAO_CONFIGURAR = "configurar"
 ACAO_SAIR = "sair"
+
+PREFLIGHT_INICIAR = "iniciar"
+PREFLIGHT_IDIOMA = "idioma"
+PREFLIGHT_VOZ = "voz"
+PREFLIGHT_VELOCIDADE = "velocidade"
+PREFLIGHT_ARQUIVOS = "arquivos"
+PREFLIGHT_CANCELAR = "cancelar"
 
 MODO_PENDENTES = "pendentes"
 MODO_TODOS = "todos"
@@ -67,6 +79,19 @@ VELOCIDADES_PRESET: tuple[tuple[float, str], ...] = (
 )
 VELOCIDADE_PERSONALIZADA = "personalizado"
 
+ESTILO_COMPLETAR_CAMINHOS = get_style(
+    {
+        "completion-menu": "bg:#1e293b #f8fafc",
+        "completion-menu.completion": "bg:#1e293b #f8fafc",
+        "completion-menu.completion.current": "bg:#38bdf8 #0f172a bold",
+        "completion-menu.meta.completion": "bg:#334155 #e2e8f0",
+        "completion-menu.meta.completion.current": "bg:#0ea5e9 #0f172a bold",
+        "scrollbar.background": "bg:#1e293b",
+        "scrollbar.button": "bg:#38bdf8",
+    },
+    style_override=False,
+)
+
 
 @dataclass(frozen=True, slots=True)
 class _InfoArquivo:
@@ -77,10 +102,87 @@ class _InfoArquivo:
     pendente: bool
 
 
+class _CompleterCaminhos(Completer):
+    """Autocompleta caminhos relativos dos Markdown com Tab."""
+
+    def __init__(self, caminhos: Sequence[Path]) -> None:
+        candidatos: set[str] = set()
+        for caminho in caminhos:
+            posix = caminho.as_posix()
+            partes = posix.split("/")
+            for indice in range(1, len(partes)):
+                candidatos.add("/".join(partes[:indice]) + "/")
+            candidatos.add(posix)
+        self._candidatos = tuple(
+            sorted(
+                candidatos,
+                key=lambda item: (item.count("/"), item.casefold(), item),
+            )
+        )
+
+    def get_completions(
+        self,
+        document: Document,
+        complete_event: CompleteEvent,
+    ) -> Iterator[Completion]:
+        texto = document.text_before_cursor
+        termo = texto.casefold()
+        for candidato in self._candidatos:
+            if candidato == texto:
+                continue
+            if not candidato.casefold().startswith(termo):
+                continue
+            yield Completion(candidato, start_position=-len(texto))
+
+
 def _valor(item: object) -> object:
     """Extrai o valor de uma escolha do InquirerPy, quando necessário."""
 
     return getattr(item, "value", item)
+
+
+def _exibir_cabecalho(
+    console: Console,
+    *,
+    diretorio_entrada: Path,
+    diretorio_saida: Path,
+    total_markdown: int,
+    ultimo_diretorio: Path | None,
+) -> None:
+    ultimo = (
+        str(ultimo_diretorio) if ultimo_diretorio is not None else "nenhum"
+    )
+    linhas = [
+        f"Entrada: {escape(str(diretorio_entrada))}",
+        f"Saída: {escape(str(diretorio_saida))}",
+        f"Markdown encontrados: {total_markdown}",
+        f"Último diretório usado: {escape(ultimo)}",
+    ]
+    console.print(
+        Panel(
+            "\n".join(linhas),
+            title="Conversor de Markdown para MP3",
+            border_style="blue",
+        )
+    )
+
+
+def _selecionar_preflight() -> str:
+    escolhas = [
+        {"name": "Iniciar a conversão", "value": PREFLIGHT_INICIAR},
+        {"name": "Editar idioma", "value": PREFLIGHT_IDIOMA},
+        {"name": "Editar voz", "value": PREFLIGHT_VOZ},
+        {"name": "Editar velocidade", "value": PREFLIGHT_VELOCIDADE},
+        {"name": "Editar arquivos", "value": PREFLIGHT_ARQUIVOS},
+        {"name": "Cancelar", "value": PREFLIGHT_CANCELAR},
+    ]
+    resposta = inquirer.select(
+        message="Revise as opções antes de converter:",
+        choices=escolhas,
+        default=PREFLIGHT_INICIAR,
+        pointer=">",
+    ).execute()
+    return str(_valor(resposta))
 
 
 def _selecionar_idioma(idioma_atual: Idioma) -> Idioma:
@@ -313,8 +415,11 @@ def _selecionar_arquivos(
 
         if modo == MODO_FILTRAR:
             resposta = inquirer.text(
-                message="Filtrar por caminho (vazio volta):",
+                message="Filtrar por caminho (vazio volta, Tab completa):",
                 default=filtro,
+                completer=_CompleterCaminhos(relativos),
+                multicolumn_complete=True,
+                style=ESTILO_COMPLETAR_CAMINHOS,
             ).execute()
             filtro_informado = str(_valor(resposta)).strip()
             if not filtro_informado:
@@ -424,15 +529,22 @@ def _executar_tui(
     fabrica_fila: FabricaFila | None,
     fabrica_progresso: FabricaProgresso | None,
 ) -> int:
-    console.print("[bold]Conversor de Markdown para MP3[/bold]")
+    diretorio_entrada = diretorio_entrada_padrao()
+    diretorio_saida = diretorio_saida_padrao()
+    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
+
+    disponiveis = listar_arquivos(diretorio_entrada)
+    _exibir_cabecalho(
+        console,
+        diretorio_entrada=diretorio_entrada,
+        diretorio_saida=diretorio_saida,
+        total_markdown=len(disponiveis),
+        ultimo_diretorio=ler_ultimo_diretorio_usado(),
+    )
     console.print(
         "Use as setas e Enter para navegar. Pressione Ctrl+C para cancelar."
     )
     console.print()
-
-    diretorio_entrada = diretorio_entrada_padrao()
-    diretorio_saida = diretorio_saida_padrao()
-    sessao = SessaoConversao(fabrica_fila=fabrica_fila)
 
     if arquivos:
         arquivos_dos_argumentos: list[Path] | None = resolver_arquivos(
@@ -440,7 +552,6 @@ def _executar_tui(
         )
     else:
         arquivos_dos_argumentos = None
-        disponiveis = listar_arquivos(diretorio_entrada)
         if not disponiveis:
             console.print(
                 "Nenhum arquivo Markdown encontrado em "
@@ -459,6 +570,7 @@ def _executar_tui(
 
     while True:
         usar_argumentos = primeira_rodada
+        primeira_rodada = False
 
         # Na primeira rodada, os argumentos substituem os prompts; nas
         # seguintes, os valores atuais viram padrão das perguntas.
@@ -487,6 +599,7 @@ def _executar_tui(
                     velocidade_obj if velocidade_obj is not None else 1.0
                 )
                 velocidade_obj = _selecionar_velocidade(velocidade_obj)
+            pedir_configuracao = False
 
         assert idioma_obj is not None
         assert voz_obj is not None
@@ -510,6 +623,7 @@ def _executar_tui(
             if not arquivos_resolvidos:
                 console.print("Nenhum arquivo selecionado.")
                 return CODIGO_SUCESSO
+            pedir_arquivos = False
 
         exibir_planejamento(
             console,
@@ -521,14 +635,29 @@ def _executar_tui(
         )
 
         if not sim:
-            confirmado = inquirer.confirm(
-                message="Iniciar a conversão?",
-                default=True,
-            ).execute()
-            if not confirmado:
+            acao_preflight = _selecionar_preflight()
+            if acao_preflight == PREFLIGHT_CANCELAR:
+                console.print("Conversão cancelada.")
+                return CODIGO_SUCESSO
+            if acao_preflight == PREFLIGHT_IDIOMA:
+                idioma_obj = _selecionar_idioma(idioma_obj)
+                if voz_obj not in idioma_obj.vozes:
+                    voz_obj = idioma_obj.voz_padrao
+                continue
+            if acao_preflight == PREFLIGHT_VOZ:
+                voz_obj = _selecionar_voz(idioma_obj, voz_obj)
+                continue
+            if acao_preflight == PREFLIGHT_VELOCIDADE:
+                velocidade_obj = _selecionar_velocidade(velocidade_obj)
+                continue
+            if acao_preflight == PREFLIGHT_ARQUIVOS:
+                pedir_arquivos = True
+                continue
+            if acao_preflight != PREFLIGHT_INICIAR:
                 console.print("Conversão cancelada.")
                 return CODIGO_SUCESSO
 
+        registrar_diretorio_usado(diretorio_entrada)
         ultimo_codigo = executar_conversao(
             arquivos_resolvidos,
             idioma=idioma_obj,
@@ -540,7 +669,6 @@ def _executar_tui(
             fabrica_progresso=fabrica_progresso,
             sessao=sessao,
         )
-        primeira_rodada = False
 
         if ultimo_codigo == CODIGO_INTERROMPIDO:
             return ultimo_codigo

@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
-    <img src="https://img.shields.io/badge/Testes-481 aprovados-10b981" alt="Testes">
+    <img src="https://img.shields.io/badge/Testes-495 aprovados-10b981" alt="Testes">
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
@@ -90,7 +90,7 @@ Ou, a partir do diretório do projeto:
 INPUT_DIR="$HOME/meus-textos" ./run.sh
 ```
 
-A TUI pergunta idioma, voz, velocidade e quais arquivos converter. As vozes aparecem com gênero e código (por exemplo, `Feminina — af_heart`), e a velocidade oferece os presets `0,75`, `1,0`, `1,25`, `1,5` e `2,0`, além da opção `Personalizado`. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho, voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
+Ao iniciar, a TUI exibe um painel com o diretório de entrada, o diretório de saída, a quantidade de Markdown encontrados e o último diretório usado em conversões anteriores. Ela pergunta idioma, voz, velocidade e quais arquivos converter. As vozes aparecem com gênero e código (por exemplo, `Feminina — af_heart`), e a velocidade oferece os presets `0,75`, `1,0`, `1,25`, `1,5` e `2,0`, além da opção `Personalizado`. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho (com autocomplete dos caminhos relativos usando `Tab`), voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Antes de confirmar, o pré-voo permite iniciar a conversão, editar idioma, voz, velocidade ou arquivos, ou cancelar. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
 
 ### Linha de comando (CLI)
 
@@ -318,6 +318,7 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 │   ├── chunking.py        # segmentação e pausas
 │   ├── configuracao.py    # leitura e validação da configuração
 │   ├── caminhos.py        # entrada, saída e nomes planos
+│   ├── estado.py          # último diretório usado pela TUI
 │   ├── idiomas.py         # idiomas, códigos Kokoro e vozes
 │   └── erros.py           # exceções próprias
 ├── config/
@@ -338,7 +339,7 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 └── PROGRESSO.md
 ```
 
-Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo) e `config/` (configuração editável no host).
+Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo), `.cache/falatexto/` (último diretório usado pela TUI, montado em `/app/estado` via `ESTADO_DIR`) e `config/` (configuração editável no host).
 
 ## 🧪 Testes
 
@@ -354,7 +355,7 @@ Para uma saída mais curta:
 docker compose run --rm app pytest -q
 ```
 
-Estado atual: **481 testes aprovados**.
+Estado atual: **495 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 

@@ -31,6 +31,7 @@ export INPUT_DIR
 # Cria os diretórios do host antes do Docker para que pertençam ao usuário atual.
 mkdir -p \
     "$SCRIPT_DIR/audios_gerados" \
+    "$SCRIPT_DIR/.cache/falatexto" \
     "$SCRIPT_DIR/.cache/huggingface" \
     "$SCRIPT_DIR/config"
 

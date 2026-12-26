@@ -7,11 +7,22 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from prompt_toolkit.completion import CompleteEvent
+from prompt_toolkit.document import Document
 from rich.console import Console
 
 import app.tui as modulo_tui
+from app.estado import ler_ultimo_diretorio_usado, registrar_diretorio_usado
 from app.fila import CODIGO_INTERROMPIDO, CODIGO_SUCESSO
 from app.idiomas import obter_idioma
+
+
+@pytest.fixture(autouse=True)
+def _isolar_estado(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("ESTADO_DIR", str(tmp_path / "estado"))
 
 
 class Resposta:
@@ -34,6 +45,7 @@ class InquirerFalso:
         sequencia_arquivos: list[list[str]] | None = None,
         acoes: list[str] | None = None,
         modos: list[str] | None = None,
+        preflights: list[str] | None = None,
         confirmar: bool = True,
         interromper_select: bool = False,
     ) -> None:
@@ -47,6 +59,7 @@ class InquirerFalso:
         self.sequencia_arquivos = sequencia_arquivos
         self.acoes = acoes or ["sair"]
         self.modos = modos or ["pendentes"]
+        self.preflights = preflights if preflights is not None else []
         self.confirmar = confirmar
         self.interromper_select = interromper_select
         self.chamadas: list[tuple[str, dict[str, Any]]] = []
@@ -58,6 +71,12 @@ class InquirerFalso:
         mensagem = str(kwargs.get("message", "")).lower()
         if "agora" in mensagem:
             return Resposta(self.acoes.pop(0) if self.acoes else "sair")
+        if "revise" in mensagem:
+            return Resposta(
+                self.preflights.pop(0)
+                if self.preflights
+                else modulo_tui.PREFLIGHT_INICIAR
+            )
         if "modo de seleção" in mensagem:
             return Resposta(
                 self.modos.pop(0) if self.modos else "pendentes"
@@ -94,10 +113,15 @@ class InquirerFalso:
         return Resposta(self.confirmar)
 
 
-def _console() -> tuple[Console, StringIO]:
+def _console(largura: int = 200) -> tuple[Console, StringIO]:
     arquivo = StringIO()
     return (
-        Console(file=arquivo, force_terminal=False, no_color=True),
+        Console(
+            file=arquivo,
+            force_terminal=False,
+            no_color=True,
+            width=largura,
+        ),
         arquivo,
     )
 
@@ -143,7 +167,7 @@ def test_tui_pergunta_configuracao_e_arquivos(
         "select",
         "select",
         "checkbox",
-        "confirm",
+        "select",
         "select",
     ]
     assert chamadas[0]["idioma"].chave == "pt-br"
@@ -153,7 +177,12 @@ def test_tui_pergunta_configuracao_e_arquivos(
         (entrada / "a.md").resolve(),
         (entrada / "sub" / "b.md").resolve(),
     ]
-    assert "Conversão de Markdown para MP3" in saida.getvalue()
+    texto = saida.getvalue()
+    assert "Conversão de Markdown para MP3" in texto
+    assert f"Entrada: {entrada}" in texto
+    assert f"Saída: {tmp_path / 'output'}" in texto
+    assert "Markdown encontrados: 2" in texto
+    assert "Último diretório usado: nenhum" in texto
 
 
 def test_tui_usa_argumentos_sem_perguntar(
@@ -305,7 +334,7 @@ def test_tui_cancelamento_na_confirmacao_nao_converte(
         idiomas=["pt-br"],
         vozes=["pf_dora"],
         arquivos=["a.md"],
-        confirmar=False,
+        preflights=[modulo_tui.PREFLIGHT_CANCELAR],
     )
     monkeypatch.setattr(modulo_tui, "inquirer", prompt)
     chamadas: list[dict[str, Any]] = []
@@ -322,6 +351,179 @@ def test_tui_cancelamento_na_confirmacao_nao_converte(
     assert codigo == CODIGO_SUCESSO
     assert chamadas == []
     assert "Conversão cancelada." in saida.getvalue()
+    assert ler_ultimo_diretorio_usado() is None
+
+
+def test_tui_exibe_painel_inicial_com_ultimo_diretorio(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entrada = _preparar_entrada(tmp_path)
+    saida = tmp_path / "output"
+    ultimo = tmp_path / "diretorio-anterior"
+    ultimo.mkdir()
+    monkeypatch.setenv("INPUT_DIR", str(entrada))
+    monkeypatch.setenv("OUTPUT_DIR", str(saida))
+    registrar_diretorio_usado(ultimo)
+    prompt = InquirerFalso(
+        arquivos=["a.md"],
+        preflights=[modulo_tui.PREFLIGHT_CANCELAR],
+    )
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+    console, texto_saida = _console()
+
+    codigo = modulo_tui.executar_tui(console=console)
+
+    assert codigo == CODIGO_SUCESSO
+    texto = texto_saida.getvalue()
+    assert "Conversor de Markdown para MP3" in texto
+    assert f"Entrada: {entrada}" in texto
+    assert f"Saída: {saida}" in texto
+    assert "Markdown encontrados: 2" in texto
+    assert f"Último diretório usado: {ultimo.resolve()}" in texto
+    preflight = prompt.chamadas[-1][1]
+    assert "revise" in preflight["message"].lower()
+    assert preflight["default"] == modulo_tui.PREFLIGHT_INICIAR
+
+
+def test_tui_registra_ultimo_diretorio_ao_converter(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entrada = _preparar_entrada(tmp_path)
+    monkeypatch.setenv("INPUT_DIR", str(entrada))
+    monkeypatch.setenv("OUTPUT_DIR", str(tmp_path / "output"))
+
+    def conversao_falsa(arquivos: object, **kwargs: Any) -> int:
+        return CODIGO_SUCESSO
+
+    monkeypatch.setattr(modulo_tui, "executar_conversao", conversao_falsa)
+    console, _ = _console()
+
+    codigo = modulo_tui.executar_tui(
+        console=console,
+        idioma="pt-br",
+        voz="pf_dora",
+        velocidade="1.0",
+        arquivos=["a.md"],
+        sim=True,
+    )
+
+    assert codigo == CODIGO_SUCESSO
+    assert ler_ultimo_diretorio_usado() == entrada.resolve()
+
+
+def test_tui_preflight_permite_editar_todas_as_escolhas(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entrada = _preparar_entrada(tmp_path)
+    monkeypatch.setenv("INPUT_DIR", str(entrada))
+    monkeypatch.setenv("OUTPUT_DIR", str(tmp_path / "output"))
+    prompt = InquirerFalso(
+        idiomas=["pt-br", "en"],
+        vozes=["pf_dora", "af_bella"],
+        velocidades=["1.0", "1.5"],
+        sequencia_arquivos=[["a.md"], ["sub/b.md"]],
+        preflights=[
+            modulo_tui.PREFLIGHT_IDIOMA,
+            modulo_tui.PREFLIGHT_VOZ,
+            modulo_tui.PREFLIGHT_VELOCIDADE,
+            modulo_tui.PREFLIGHT_ARQUIVOS,
+            modulo_tui.PREFLIGHT_INICIAR,
+        ],
+    )
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+    chamadas: list[dict[str, Any]] = []
+
+    def conversao_falsa(arquivos: object, **kwargs: Any) -> int:
+        chamadas.append({"arquivos": arquivos, **kwargs})
+        return CODIGO_SUCESSO
+
+    monkeypatch.setattr(modulo_tui, "executar_conversao", conversao_falsa)
+    console, texto_saida = _console()
+
+    codigo = modulo_tui.executar_tui(console=console)
+
+    assert codigo == CODIGO_SUCESSO
+    assert len(chamadas) == 1
+    assert chamadas[0]["idioma"].chave == "en"
+    assert chamadas[0]["voz"] == "af_bella"
+    assert chamadas[0]["velocidade"] == 1.5
+    assert chamadas[0]["arquivos"] == [
+        (entrada / "sub" / "b.md").resolve()
+    ]
+    preflights = [
+        dados
+        for nome, dados in prompt.chamadas
+        if nome == "select"
+        and "revise" in dados.get("message", "").lower()
+    ]
+    assert len(preflights) == 5
+    assert [escolha["name"] for escolha in preflights[0]["choices"]] == [
+        "Iniciar a conversão",
+        "Editar idioma",
+        "Editar voz",
+        "Editar velocidade",
+        "Editar arquivos",
+        "Cancelar",
+    ]
+    assert [escolha["value"] for escolha in preflights[0]["choices"]] == [
+        modulo_tui.PREFLIGHT_INICIAR,
+        modulo_tui.PREFLIGHT_IDIOMA,
+        modulo_tui.PREFLIGHT_VOZ,
+        modulo_tui.PREFLIGHT_VELOCIDADE,
+        modulo_tui.PREFLIGHT_ARQUIVOS,
+        modulo_tui.PREFLIGHT_CANCELAR,
+    ]
+    texto = texto_saida.getvalue()
+    assert "Voz: af_heart" in texto
+    assert "Voz: af_bella" in texto
+    assert "Velocidade: 1.5" in texto
+
+
+def test_tui_editar_arquivos_ignora_argumentos_da_cli(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entrada = _preparar_entrada(tmp_path)
+    monkeypatch.setenv("INPUT_DIR", str(entrada))
+    monkeypatch.setenv("OUTPUT_DIR", str(tmp_path / "output"))
+    prompt = InquirerFalso(
+        arquivos=["a.md"],
+        preflights=[
+            modulo_tui.PREFLIGHT_ARQUIVOS,
+            modulo_tui.PREFLIGHT_INICIAR,
+        ],
+    )
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+    chamadas: list[dict[str, Any]] = []
+
+    def conversao_falsa(arquivos: object, **kwargs: Any) -> int:
+        chamadas.append({"arquivos": arquivos, **kwargs})
+        return CODIGO_SUCESSO
+
+    monkeypatch.setattr(modulo_tui, "executar_conversao", conversao_falsa)
+    console, _ = _console()
+
+    codigo = modulo_tui.executar_tui(
+        console=console,
+        idioma="pt-br",
+        voz="pf_dora",
+        velocidade="1.0",
+        arquivos=["sub/b.md"],
+    )
+
+    assert codigo == CODIGO_SUCESSO
+    assert len(chamadas) == 1
+    assert chamadas[0]["arquivos"] == [(entrada / "a.md").resolve()]
+    assert not any(
+        "Escolha o idioma" in dados.get("message", "")
+        or "Escolha a voz" in dados.get("message", "")
+        or "Escolha a velocidade" in dados.get("message", "")
+        for nome, dados in prompt.chamadas
+        if nome == "select"
+    )
 
 
 def test_tui_ctrl_c_no_prompt_retorna_130_sem_traceback(
@@ -686,6 +888,83 @@ def test_selecao_arquivos_voltar_no_modo_retorna_none(
         "name": "← Voltar",
         "value": modulo_tui.MODO_VOLTAR,
     }
+
+
+def test_completer_caminhos_sugere_arquivos_e_diretorios() -> None:
+    completer = modulo_tui._CompleterCaminhos(
+        [
+            Path("a.md"),
+            Path("sub/b.md"),
+            Path("partes/cap1/intro.md"),
+        ]
+    )
+
+    def completar(texto: str) -> list[tuple[str, int]]:
+        return [
+            (item.text, item.start_position)
+            for item in completer.get_completions(
+                Document(texto),
+                CompleteEvent(completion_requested=True),
+            )
+        ]
+
+    assert completar("sub/") == [("sub/b.md", -4)]
+    assert completar("SUB/B") == [("sub/b.md", -5)]
+    assert completar("part") == [
+        ("partes/", -4),
+        ("partes/cap1/", -4),
+        ("partes/cap1/intro.md", -4),
+    ]
+    assert completar("a.md") == []
+    assert {texto for texto, _ in completar("")} == {
+        "a.md",
+        "sub/",
+        "sub/b.md",
+        "partes/",
+        "partes/cap1/",
+        "partes/cap1/intro.md",
+    }
+
+
+def test_selecao_arquivos_filtro_usa_completer_de_caminhos(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    entrada = _preparar_entrada(tmp_path)
+    saida = tmp_path / "output"
+    saida.mkdir()
+    monkeypatch.setenv("OUTPUT_DIR", str(saida))
+    prompt = InquirerFalso(
+        arquivos=["sub/b.md"],
+        modos=["filtrar", "pendentes"],
+        texto="sub",
+    )
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+
+    selecionados = modulo_tui._selecionar_arquivos(entrada, saida, 1.0)
+
+    assert selecionados == [(entrada / "sub" / "b.md").resolve()]
+    texto_kwargs = prompt.chamadas[1][1]
+    assert "Tab completa" in texto_kwargs["message"]
+    assert isinstance(
+        texto_kwargs["completer"], modulo_tui._CompleterCaminhos
+    )
+    assert texto_kwargs["multicolumn_complete"] is True
+    estilo = texto_kwargs["style"]
+    assert estilo is modulo_tui.ESTILO_COMPLETAR_CAMINHOS
+    assert estilo.dict["completion-menu"] == "bg:#1e293b #f8fafc"
+    assert (
+        estilo.dict["completion-menu.completion.current"]
+        == "bg:#38bdf8 #0f172a bold"
+    )
+    completions = [
+        item.text
+        for item in texto_kwargs["completer"].get_completions(
+            Document("s"),
+            CompleteEvent(completion_requested=True),
+        )
+    ]
+    assert completions == ["sub/", "sub/b.md"]
 
 
 def test_selecao_arquivos_filtro_vazio_volta_ao_modo(
