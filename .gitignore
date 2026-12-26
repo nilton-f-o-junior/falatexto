@@ -29,6 +29,7 @@ falhas.txt
 .cache/
 .env
 .env.*
+!.env.example
 
 # Sistema operacional e editores
 .DS_Store
