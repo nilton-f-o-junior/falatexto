@@ -4,15 +4,6 @@
 
 <p align="center">
   <a>
-    <img src="https://img.shields.io/badge/Versão-0.1.0-04a5e5" alt="Versão">
-  </a>
-  <a>
-    <img src="https://img.shields.io/badge/Status-Funcional-10b981" alt="Status">
-  </a>
-  <a>
-    <img src="https://img.shields.io/badge/Python-3.12+-3776ab" alt="Python">
-  </a>
-  <a>
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
