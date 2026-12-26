@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
-    <img src="https://img.shields.io/badge/Testes-459 aprovados-10b981" alt="Testes">
+    <img src="https://img.shields.io/badge/Testes-466 aprovados-10b981" alt="Testes">
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
@@ -90,7 +90,7 @@ Ou, a partir do diretório do projeto:
 INPUT_DIR="$HOME/meus-textos" ./run.sh
 ```
 
-A TUI pergunta idioma, voz, velocidade e quais arquivos converter. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
+A TUI pergunta idioma, voz, velocidade e quais arquivos converter. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho, voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
 
 ### Linha de comando (CLI)
 
@@ -354,7 +354,7 @@ Para uma saída mais curta:
 docker compose run --rm app pytest -q
 ```
 
-Estado atual: **459 testes aprovados**.
+Estado atual: **466 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 

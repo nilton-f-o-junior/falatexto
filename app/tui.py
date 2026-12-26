@@ -11,6 +11,7 @@ modelo.
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +20,7 @@ from rich.console import Console
 from rich.markup import escape
 
 from .caminhos import (
+    caminho_saida_mp3,
     diretorio_entrada_padrao,
     diretorio_saida_padrao,
     listar_markdown,
@@ -40,6 +42,24 @@ from .idiomas import Idioma, idiomas_disponiveis, obter_idioma, validar_voz
 ACAO_CONVERTER = "converter"
 ACAO_CONFIGURAR = "configurar"
 ACAO_SAIR = "sair"
+
+MODO_PENDENTES = "pendentes"
+MODO_TODOS = "todos"
+MODO_NENHUM = "nenhum"
+MODO_FILTRAR = "filtrar"
+MODO_LIMPAR_FILTRO = "limpar"
+MODO_VOLTAR = "voltar"
+
+PALAVRAS_POR_MINUTO = 150.0
+
+
+@dataclass(frozen=True, slots=True)
+class _InfoArquivo:
+    """Metadados de um Markdown exibidos na seleção da TUI."""
+
+    relativo: Path
+    rotulo: str
+    pendente: bool
 
 
 def _valor(item: object) -> object:
@@ -99,30 +119,234 @@ def _selecionar_velocidade(velocidade_atual: float) -> float:
     return validar_velocidade(str(_valor(resposta)))
 
 
+def _formatar_tamanho(tamanho: int) -> str:
+    if tamanho < 1024:
+        return f"{tamanho} B"
+    if tamanho < 1024 * 1024:
+        return f"{tamanho / 1024:.1f} KB".replace(".", ",")
+    return f"{tamanho / (1024 * 1024):.1f} MB".replace(".", ",")
+
+
+def _estimar_fala_segundos(texto: str, velocidade: float) -> int:
+    palavras = len(texto.split())
+    if palavras == 0:
+        return 0
+    return max(
+        1,
+        round(palavras * 60 / (PALAVRAS_POR_MINUTO * velocidade)),
+    )
+
+
+def _formatar_estimativa(segundos: int) -> str:
+    if segundos <= 0:
+        return "~0 s"
+    if segundos < 60:
+        return f"~{segundos} s"
+    minutos, resto = divmod(segundos, 60)
+    if resto == 0:
+        return f"~{minutos} min"
+    return f"~{minutos} min {resto} s"
+
+
+def _montar_info_arquivos(
+    relativos: Sequence[Path],
+    diretorio_entrada: str | Path,
+    diretorio_saida: str | Path,
+    velocidade: float,
+) -> list[_InfoArquivo]:
+    infos: list[_InfoArquivo] = []
+    for relativo in relativos:
+        caminho = Path(diretorio_entrada) / relativo
+        try:
+            tamanho = caminho.stat().st_size
+        except OSError:
+            tamanho = 0
+        try:
+            texto = caminho.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError):
+            texto = None
+
+        convertido = caminho_saida_mp3(
+            relativo, diretorio_saida
+        ).is_file()
+        partes = [
+            relativo.as_posix(),
+            _formatar_tamanho(tamanho),
+        ]
+        if texto is not None:
+            partes.append(
+                _formatar_estimativa(
+                    _estimar_fala_segundos(texto, velocidade)
+                )
+            )
+
+        infos.append(
+            _InfoArquivo(
+                relativo=relativo,
+                rotulo=" · ".join(partes),
+                pendente=not convertido,
+            )
+        )
+    return infos
+
+
+def _selecionar_modo_arquivos(
+    visiveis: Sequence[_InfoArquivo],
+    filtro: str,
+) -> str:
+    pendentes = sum(1 for info in visiveis if info.pendente)
+    mensagem = "Modo de seleção dos arquivos:"
+    if filtro:
+        mensagem = (
+            "Modo de seleção dos arquivos "
+            f'(filtro: "{filtro}"):'
+        )
+
+    escolhas = [
+        {
+            "name": f"Pendentes ({pendentes}) — ainda sem MP3",
+            "value": MODO_PENDENTES,
+        },
+        {"name": f"Todos ({len(visiveis)})", "value": MODO_TODOS},
+        {"name": "Nenhum", "value": MODO_NENHUM},
+        {"name": "Filtrar por caminho", "value": MODO_FILTRAR},
+    ]
+    if filtro:
+        escolhas.append(
+            {"name": "Limpar filtro", "value": MODO_LIMPAR_FILTRO}
+        )
+    escolhas.append({"name": "← Voltar", "value": MODO_VOLTAR})
+
+    resposta = inquirer.select(
+        message=mensagem,
+        choices=escolhas,
+        default=MODO_PENDENTES,
+        pointer=">",
+    ).execute()
+    return str(_valor(resposta))
+
+
 def _selecionar_arquivos(
     diretorio_entrada: str | Path,
-) -> list[Path]:
+    diretorio_saida: str | Path | None = None,
+    velocidade: float = 1.0,
+    console: Console | None = None,
+) -> list[Path] | None:
     relativos = listar_markdown(diretorio_entrada)
     if not relativos:
         return []
 
-    escolhas = [relativo.as_posix() for relativo in relativos]
-    resposta = inquirer.checkbox(
-        message="Selecione os arquivos Markdown (todos começam marcados):",
-        choices=escolhas,
-        default=escolhas,
-        pointer=">",
-    ).execute()
+    saida = (
+        Path(diretorio_saida).expanduser()
+        if diretorio_saida is not None
+        else diretorio_saida_padrao()
+    )
+    infos = _montar_info_arquivos(
+        relativos,
+        Path(diretorio_entrada).expanduser(),
+        saida,
+        velocidade,
+    )
 
-    selecionados: list[str] = []
-    for item in resposta:
-        valor = _valor(item)
-        if isinstance(valor, str) and valor:
-            selecionados.append(valor)
+    filtro = ""
+    while True:
+        termo = filtro.casefold()
+        visiveis = [
+            info
+            for info in infos
+            if not termo
+            or termo in info.relativo.as_posix().casefold()
+        ]
+        modo = _selecionar_modo_arquivos(visiveis, filtro)
 
-    if not selecionados:
-        return []
-    return resolver_arquivos(selecionados, diretorio_entrada)
+        if modo == MODO_VOLTAR:
+            return None
+
+        if modo == MODO_FILTRAR:
+            resposta = inquirer.text(
+                message="Filtrar por caminho (vazio volta):",
+                default=filtro,
+            ).execute()
+            filtro_informado = str(_valor(resposta)).strip()
+            if not filtro_informado:
+                continue
+            filtro = filtro_informado
+            termo = filtro.casefold()
+            if not any(
+                termo in info.relativo.as_posix().casefold()
+                for info in infos
+            ):
+                if console is not None:
+                    console.print(
+                        "[yellow]Nenhum arquivo corresponde ao filtro "
+                        f"'{escape(filtro)}'.[/yellow]"
+                    )
+                filtro = ""
+            continue
+
+        if modo == MODO_LIMPAR_FILTRO:
+            filtro = ""
+            continue
+
+        if not visiveis:
+            if console is not None:
+                console.print(
+                    "[yellow]Nenhum arquivo disponível com o filtro "
+                    "atual.[/yellow]"
+                )
+            filtro = ""
+            continue
+
+        if modo == MODO_PENDENTES:
+            marcados = {
+                info.relativo.as_posix()
+                for info in visiveis
+                if info.pendente
+            }
+        elif modo == MODO_TODOS:
+            marcados = {
+                info.relativo.as_posix() for info in visiveis
+            }
+        else:
+            marcados = set()
+
+        escolhas = [
+            {
+                "name": info.rotulo,
+                "value": info.relativo.as_posix(),
+                "enabled": info.relativo.as_posix() in marcados,
+            }
+            for info in visiveis
+        ]
+        escolhas.append(
+            {"name": "← Voltar", "value": MODO_VOLTAR, "enabled": False}
+        )
+        primeiro_marcado = next(
+            (
+                info.relativo.as_posix()
+                for info in visiveis
+                if info.relativo.as_posix() in marcados
+            ),
+            None,
+        )
+        resposta = inquirer.checkbox(
+            message="Selecione os arquivos Markdown:",
+            choices=escolhas,
+            default=primeiro_marcado,
+            pointer=">",
+        ).execute()
+
+        selecionados: list[str] = []
+        for item in resposta:
+            valor = _valor(item)
+            if isinstance(valor, str) and valor:
+                selecionados.append(valor)
+
+        if MODO_VOLTAR in selecionados:
+            continue
+        if not selecionados:
+            return []
+        return resolver_arquivos(selecionados, diretorio_entrada)
 
 
 def _selecionar_proxima_acao() -> str:
@@ -215,20 +439,28 @@ def _executar_tui(
                 )
                 velocidade_obj = _selecionar_velocidade(velocidade_obj)
 
+        assert idioma_obj is not None
+        assert voz_obj is not None
+        assert velocidade_obj is not None
+
         if pedir_arquivos:
             if usar_argumentos and arquivos_dos_argumentos is not None:
                 arquivos_resolvidos = arquivos_dos_argumentos
             else:
-                arquivos_resolvidos = _selecionar_arquivos(
-                    diretorio_entrada
+                selecao = _selecionar_arquivos(
+                    diretorio_entrada,
+                    diretorio_saida,
+                    velocidade_obj,
+                    console,
                 )
+                if selecao is None:
+                    pedir_configuracao = True
+                    pedir_arquivos = True
+                    continue
+                arquivos_resolvidos = selecao
             if not arquivos_resolvidos:
                 console.print("Nenhum arquivo selecionado.")
                 return CODIGO_SUCESSO
-
-        assert idioma_obj is not None
-        assert voz_obj is not None
-        assert velocidade_obj is not None
 
         exibir_planejamento(
             console,
