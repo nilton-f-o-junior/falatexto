@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
-    <img src="https://img.shields.io/badge/Testes-469 aprovados-10b981" alt="Testes">
+    <img src="https://img.shields.io/badge/Testes-481 aprovados-10b981" alt="Testes">
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
@@ -90,7 +90,7 @@ Ou, a partir do diretório do projeto:
 INPUT_DIR="$HOME/meus-textos" ./run.sh
 ```
 
-A TUI pergunta idioma, voz, velocidade e quais arquivos converter. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho, voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
+A TUI pergunta idioma, voz, velocidade e quais arquivos converter. As vozes aparecem com gênero e código (por exemplo, `Feminina — af_heart`), e a velocidade oferece os presets `0,75`, `1,0`, `1,25`, `1,5` e `2,0`, além da opção `Personalizado`. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho, voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
 
 ### Linha de comando (CLI)
 
@@ -175,10 +175,10 @@ A velocidade aceita vírgula ou ponto decimal, com intervalo inclusivo. Exemplos
 | Idioma | Código aceito | Código Kokoro | Voz padrão | Vozes disponíveis |
 | --- | --- | --- | --- | --- |
 | Português (Brasil) | `pt-br` | `p` | `pf_dora` | `pf_dora`, `pm_alex`, `pm_santa` |
-| Inglês (Estados Unidos) | `en` | `a` | `af_heart` | `af_heart`, `af_alloy`, `af_aoede`, `af_bella`, `af_jessica`, `af_kore`, `af_nicole`, `af_nova`, `af_river`, `af_sarah`, `af_sky`, `am_adam`, `am_echo`, `am_eric`, `am_fenrir`, `am_liam`, `am_michael`, `am_onyx`, `am_puck`, `am_santa` |
+| Inglês (Estados Unidos) | `en` | `a` | `af_heart` | `af_heart`, `af_bella`, `am_onyx` |
 | Espanhol | `es` | `e` | `ef_dora` | `ef_dora`, `em_alex`, `em_santa` |
 
-A CLI também aceita apelidos como `pt`, `pt_br`, `português`, `en-us`, `inglês`, `espanhol` e os códigos `p`, `a` e `e`. A voz precisa pertencer ao idioma escolhido; uma voz de outro idioma gera erro.
+A CLI também aceita apelidos como `pt`, `pt_br`, `português`, `en-us`, `inglês`, `espanhol` e os códigos `p`, `a` e `e`. A voz precisa pertencer ao idioma escolhido; uma voz de outro idioma ou fora da lista reduzida de inglês gera erro. Na TUI, cada voz é exibida com seu gênero e código (`Feminina — af_heart`, `Masculina — am_onyx`).
 
 ## 📁 Entrada e Saída
 
@@ -354,7 +354,7 @@ Para uma saída mais curta:
 docker compose run --rm app pytest -q
 ```
 
-Estado atual: **469 testes aprovados**.
+Estado atual: **481 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 

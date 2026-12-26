@@ -40,28 +40,7 @@ IDIOMAS: Mapping[str, Idioma] = MappingProxyType(
             rotulo="Inglês (Estados Unidos)",
             lang_code="a",
             num2words="en",
-            vozes=(
-                "af_heart",
-                "af_alloy",
-                "af_aoede",
-                "af_bella",
-                "af_jessica",
-                "af_kore",
-                "af_nicole",
-                "af_nova",
-                "af_river",
-                "af_sarah",
-                "af_sky",
-                "am_adam",
-                "am_echo",
-                "am_eric",
-                "am_fenrir",
-                "am_liam",
-                "am_michael",
-                "am_onyx",
-                "am_puck",
-                "am_santa",
-            ),
+            vozes=("af_heart", "af_bella", "am_onyx"),
             voz_padrao="af_heart",
         ),
         "es": Idioma(
@@ -131,6 +110,34 @@ def obter_idioma(valor: str | Idioma) -> Idioma:
         )
 
     return IDIOMAS[chave]
+
+
+_GENERO_POR_CODIGO: Mapping[str, str] = MappingProxyType(
+    {
+        "f": "Feminina",
+        "m": "Masculina",
+    }
+)
+
+
+def genero_voz(voz: str) -> str:
+    """Identifica o gênero pelo segundo caractere do código Kokoro."""
+
+    if isinstance(voz, str) and len(voz.strip()) >= 2:
+        codigo = voz.strip().casefold()
+        genero = _GENERO_POR_CODIGO.get(codigo[1])
+        if genero is not None:
+            return genero
+    return "Voz"
+
+
+def rotulo_voz(voz: str, *, padrao: bool = False) -> str:
+    """Monta um rótulo legível com gênero e código da voz."""
+
+    rotulo = f"{genero_voz(voz)} — {voz}"
+    if padrao:
+        rotulo = f"{rotulo} (padrão)"
+    return rotulo
 
 
 def validar_voz(idioma: str | Idioma, voz: str | None = None) -> str:

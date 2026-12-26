@@ -8,8 +8,10 @@ from app.erros import ErroIdioma, ErroVoz
 from app.idiomas import (
     IDIOMAS,
     Idioma,
+    genero_voz,
     idiomas_disponiveis,
     obter_idioma,
+    rotulo_voz,
     validar_voz,
     vozes_do_idioma,
 )
@@ -79,7 +81,8 @@ def test_idioma_invalido(entrada: object) -> None:
         ("pt-br", "pf_dora"),
         ("pt-br", "pm_alex"),
         ("en", "af_heart"),
-        ("en", "am_santa"),
+        ("en", "af_bella"),
+        ("en", "am_onyx"),
         ("es", "ef_dora"),
         ("es", "em_alex"),
     ],
@@ -109,11 +112,39 @@ def test_validar_voz_rejeita_nome_desconhecido() -> None:
         validar_voz("es", "pf_dora")
 
 
+def test_validar_voz_rejeita_voz_inglesa_removida() -> None:
+    with pytest.raises(ErroVoz, match="am_santa"):
+        validar_voz("en", "am_santa")
+
+
 def test_vozes_do_idioma() -> None:
     assert vozes_do_idioma("pt-br") == ("pf_dora", "pm_alex", "pm_santa")
-    assert "af_heart" in vozes_do_idioma("en")
-    assert "am_santa" in vozes_do_idioma("en")
+    assert vozes_do_idioma("en") == ("af_heart", "af_bella", "am_onyx")
+    assert len(vozes_do_idioma("en")) == 3
     assert vozes_do_idioma("es") == ("ef_dora", "em_alex", "em_santa")
+
+
+@pytest.mark.parametrize(
+    ("voz", "esperado"),
+    [
+        ("pf_dora", "Feminina"),
+        ("pm_alex", "Masculina"),
+        ("af_heart", "Feminina"),
+        ("am_onyx", "Masculina"),
+        ("ef_dora", "Feminina"),
+        ("voz", "Voz"),
+    ],
+)
+def test_genero_voz(voz: str, esperado: str) -> None:
+    assert genero_voz(voz) == esperado
+
+
+def test_rotulo_voz_inclui_genero_e_codigo() -> None:
+    assert rotulo_voz("af_heart") == "Feminina — af_heart"
+    assert rotulo_voz("af_heart", padrao=True) == (
+        "Feminina — af_heart (padrão)"
+    )
+    assert rotulo_voz("am_onyx") == "Masculina — am_onyx"
 
 
 def test_idioma_e_imutavel() -> None:

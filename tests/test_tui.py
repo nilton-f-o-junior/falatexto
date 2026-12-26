@@ -11,6 +11,7 @@ from rich.console import Console
 
 import app.tui as modulo_tui
 from app.fila import CODIGO_INTERROMPIDO, CODIGO_SUCESSO
+from app.idiomas import obter_idioma
 
 
 class Resposta:
@@ -27,6 +28,7 @@ class InquirerFalso:
         *,
         idiomas: list[str] | None = None,
         vozes: list[str] | None = None,
+        velocidades: list[str] | None = None,
         texto: str | list[str] = "1.0",
         arquivos: list[str] | None = None,
         sequencia_arquivos: list[list[str]] | None = None,
@@ -37,6 +39,9 @@ class InquirerFalso:
     ) -> None:
         self.idiomas = idiomas or ["pt-br"]
         self.vozes = vozes or ["pf_dora"]
+        self.velocidades = (
+            velocidades if velocidades is not None else ["1.0"]
+        )
         self.texto = texto
         self.arquivos = arquivos or []
         self.sequencia_arquivos = sequencia_arquivos
@@ -59,6 +64,10 @@ class InquirerFalso:
             )
         if "idioma" in mensagem:
             return Resposta(self.idiomas.pop(0))
+        if "velocidade" in mensagem:
+            return Resposta(
+                self.velocidades.pop(0) if self.velocidades else "1.0"
+            )
         return Resposta(self.vozes.pop(0))
 
     def text(self, **kwargs: Any) -> Resposta:
@@ -111,7 +120,7 @@ def test_tui_pergunta_configuracao_e_arquivos(
     prompt = InquirerFalso(
         idiomas=["pt-br"],
         vozes=["pf_dora"],
-        texto="1,25",
+        velocidades=["1.25"],
         arquivos=["a.md", "sub/b.md"],
         confirmar=True,
     )
@@ -131,7 +140,7 @@ def test_tui_pergunta_configuracao_e_arquivos(
     assert [nome for nome, _ in prompt.chamadas] == [
         "select",
         "select",
-        "text",
+        "select",
         "select",
         "checkbox",
         "confirm",
@@ -211,6 +220,79 @@ def test_tui_preserva_voz_fornecida_ao_escolher_idioma(
     assert codigo == CODIGO_SUCESSO
     assert [nome for nome, _ in prompt.chamadas] == ["select", "select"]
     assert chamadas[0]["voz"] == "af_heart"
+
+
+def test_selecao_voz_rotula_genero_e_limita_ingles_a_tres(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = InquirerFalso(vozes=["af_bella"])
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+
+    voz = modulo_tui._selecionar_voz(obter_idioma("en"), "af_heart")
+
+    assert voz == "af_bella"
+    dados = prompt.chamadas[0][1]
+    assert dados["default"] == "af_heart"
+    assert [escolha["value"] for escolha in dados["choices"]] == [
+        "af_heart",
+        "af_bella",
+        "am_onyx",
+    ]
+    assert [escolha["name"] for escolha in dados["choices"]] == [
+        "Feminina — af_heart (padrão)",
+        "Feminina — af_bella",
+        "Masculina — am_onyx",
+    ]
+
+
+def test_selecao_velocidade_oferece_presets(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = InquirerFalso(velocidades=["1.25"])
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+
+    velocidade = modulo_tui._selecionar_velocidade(1.0)
+
+    assert velocidade == 1.25
+    dados = prompt.chamadas[0][1]
+    assert prompt.chamadas[0][0] == "select"
+    assert dados["default"] == "1.0"
+    assert [escolha["name"] for escolha in dados["choices"]] == [
+        "0,75",
+        "1,0",
+        "1,25",
+        "1,5",
+        "2,0",
+        "Personalizado",
+    ]
+    assert [escolha["value"] for escolha in dados["choices"]] == [
+        "0.75",
+        "1.0",
+        "1.25",
+        "1.5",
+        "2.0",
+        modulo_tui.VELOCIDADE_PERSONALIZADA,
+    ]
+
+
+def test_selecao_velocidade_personalizada_abre_campo_texto(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    prompt = InquirerFalso(
+        velocidades=[modulo_tui.VELOCIDADE_PERSONALIZADA],
+        texto="1,1",
+    )
+    monkeypatch.setattr(modulo_tui, "inquirer", prompt)
+
+    velocidade = modulo_tui._selecionar_velocidade(1.1)
+
+    assert velocidade == 1.1
+    assert prompt.chamadas[0][1]["default"] == (
+        modulo_tui.VELOCIDADE_PERSONALIZADA
+    )
+    assert prompt.chamadas[1][0] == "text"
+    assert "personalizada" in prompt.chamadas[1][1]["message"].lower()
+    assert prompt.chamadas[1][1]["default"] == "1,1"
 
 
 def test_tui_cancelamento_na_confirmacao_nao_converte(
@@ -363,7 +445,7 @@ def test_tui_alterar_configuracoes_pergunta_novamente(
     prompt = InquirerFalso(
         idiomas=["pt-br", "en"],
         vozes=["pf_dora", "af_heart"],
-        texto=["1.0", "1,25"],
+        velocidades=["1.0", "1.25"],
         sequencia_arquivos=[["a.md"], ["sub/b.md"]],
         acoes=["configurar", "sair"],
     )
@@ -388,7 +470,7 @@ def test_tui_alterar_configuracoes_pergunta_novamente(
     assert chamadas[1]["voz"] == "af_heart"
     assert chamadas[1]["velocidade"] == 1.25
     assert chamadas[0]["sessao"] is chamadas[1]["sessao"]
-    assert [nome for nome, _ in prompt.chamadas].count("text") == 2
+    assert [nome for nome, _ in prompt.chamadas].count("text") == 0
     assert [nome for nome, _ in prompt.chamadas].count("checkbox") == 2
 
 
@@ -642,7 +724,7 @@ def test_tui_voltar_da_selecao_reabre_configuracao(
     prompt = InquirerFalso(
         idiomas=["pt-br", "en"],
         vozes=["pf_dora", "af_heart"],
-        texto=["1.0", "1,25"],
+        velocidades=["1.0", "1.25"],
         modos=[modulo_tui.MODO_VOLTAR, "pendentes"],
         arquivos=["a.md"],
         acoes=["sair"],
@@ -665,7 +747,7 @@ def test_tui_voltar_da_selecao_reabre_configuracao(
     assert chamadas[0]["voz"] == "af_heart"
     assert chamadas[0]["velocidade"] == 1.25
     assert chamadas[0]["arquivos"] == [(entrada / "a.md").resolve()]
-    assert [nome for nome, _ in prompt.chamadas].count("text") == 2
+    assert [nome for nome, _ in prompt.chamadas].count("text") == 0
     assert [nome for nome, _ in prompt.chamadas].count("checkbox") == 1
 
 

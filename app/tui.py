@@ -37,7 +37,13 @@ from .cli import (
 from .configuracao import validar_velocidade
 from .erros import ErroAplicacao
 from .fila import CODIGO_FALHAS, CODIGO_INTERROMPIDO, CODIGO_SUCESSO
-from .idiomas import Idioma, idiomas_disponiveis, obter_idioma, validar_voz
+from .idiomas import (
+    Idioma,
+    idiomas_disponiveis,
+    obter_idioma,
+    rotulo_voz,
+    validar_voz,
+)
 
 ACAO_CONVERTER = "converter"
 ACAO_CONFIGURAR = "configurar"
@@ -51,6 +57,15 @@ MODO_LIMPAR_FILTRO = "limpar"
 MODO_VOLTAR = "voltar"
 
 PALAVRAS_POR_MINUTO = 150.0
+
+VELOCIDADES_PRESET: tuple[tuple[float, str], ...] = (
+    (0.75, "0,75"),
+    (1.0, "1,0"),
+    (1.25, "1,25"),
+    (1.5, "1,5"),
+    (2.0, "2,0"),
+)
+VELOCIDADE_PERSONALIZADA = "personalizado"
 
 
 @dataclass(frozen=True, slots=True)
@@ -88,7 +103,10 @@ def _selecionar_idioma(idioma_atual: Idioma) -> Idioma:
 def _selecionar_voz(idioma: Idioma, voz_atual: str) -> str:
     escolhas = [
         {
-            "name": f"{voz} (padrão)" if voz == idioma.voz_padrao else voz,
+            "name": rotulo_voz(
+                voz,
+                padrao=voz == idioma.voz_padrao,
+            ),
             "value": voz,
         }
         for voz in idioma.vozes
@@ -111,12 +129,43 @@ def _validar_velocidade_texto(texto: str) -> bool | str:
 
 
 def _selecionar_velocidade(velocidade_atual: float) -> float:
-    resposta = inquirer.text(
-        message="Velocidade da fala (0,5 a 2,0):",
-        default=f"{velocidade_atual:g}",
+    escolhas = [
+        {
+            "name": rotulo,
+            "value": rotulo.replace(",", "."),
+        }
+        for valor, rotulo in VELOCIDADES_PRESET
+    ]
+    escolhas.append(
+        {
+            "name": "Personalizado",
+            "value": VELOCIDADE_PERSONALIZADA,
+        }
+    )
+    padrao = next(
+        (
+            rotulo.replace(",", ".")
+            for valor, rotulo in VELOCIDADES_PRESET
+            if abs(velocidade_atual - valor) < 1e-9
+        ),
+        VELOCIDADE_PERSONALIZADA,
+    )
+    resposta = inquirer.select(
+        message="Escolha a velocidade da fala:",
+        choices=escolhas,
+        default=padrao,
+        pointer=">",
+    ).execute()
+    selecionada = str(_valor(resposta))
+    if selecionada != VELOCIDADE_PERSONALIZADA:
+        return validar_velocidade(selecionada)
+
+    resposta_texto = inquirer.text(
+        message="Velocidade personalizada (0,5 a 2,0):",
+        default=f"{velocidade_atual:g}".replace(".", ","),
         validate=_validar_velocidade_texto,
     ).execute()
-    return validar_velocidade(str(_valor(resposta)))
+    return validar_velocidade(str(_valor(resposta_texto)))
 
 
 def _formatar_tamanho(tamanho: int) -> str:
