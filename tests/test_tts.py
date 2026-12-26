@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import logging
+import sys
+import types
+import warnings
 from typing import Any
 
 import numpy as np
@@ -18,7 +22,14 @@ from app.erros import (
     ErroVoz,
 )
 from app.idiomas import obter_idioma
-from app.tts import Sintetizador, TTS, sintetizar_texto
+from app.tts import (
+    KOKORO_REPO_ID,
+    Sintetizador,
+    TTS,
+    _criar_pipeline_padrao,
+    _silenciar_avisos_das_bibliotecas,
+    sintetizar_texto,
+)
 
 
 class PipelineFalso:
@@ -277,6 +288,75 @@ def test_funcao_sintetizar_texto_usa_configuracao() -> None:
 
     assert resultado.tolist() == pytest.approx([0.7])
     assert pipeline.chamadas[0][1] == "af_heart"
+
+
+def test_pipeline_padrao_informa_repo_id_do_kokoro(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    argumentos: dict[str, Any] = {}
+
+    class PipelineKokoroFalso:
+        def __init__(self, **kwargs: Any) -> None:
+            argumentos.update(kwargs)
+
+    modulo_kokoro = types.ModuleType("kokoro")
+    modulo_kokoro.KPipeline = PipelineKokoroFalso  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "kokoro", modulo_kokoro)
+    idioma = obter_idioma("pt-br")
+
+    _criar_pipeline_padrao(idioma)
+
+    assert argumentos == {
+        "lang_code": idioma.lang_code,
+        "repo_id": KOKORO_REPO_ID,
+        "device": "cpu",
+    }
+
+
+def test_avisos_conhecidos_do_kokoro_sao_silenciados(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    logger_hf = logging.getLogger("huggingface_hub.utils._http")
+
+    with warnings.catch_warnings(record=True) as capturados:
+        warnings.simplefilter("always")
+        with caplog.at_level(logging.WARNING, logger=logger_hf.name):
+            with _silenciar_avisos_das_bibliotecas():
+                warnings.warn(
+                    "dropout option adds dropout after all but last "
+                    "recurrent layer",
+                    UserWarning,
+                )
+                warnings.warn(
+                    "`torch.nn.utils.weight_norm` is deprecated in favor "
+                    "of `torch.nn.utils.parametrizations.weight_norm`.",
+                    FutureWarning,
+                )
+                logger_hf.warning(
+                    "Warning: You are sending unauthenticated requests "
+                    "to the HF Hub. Please set a HF_TOKEN to enable "
+                    "higher rate limits and faster downloads."
+                )
+
+    assert capturados == []
+    assert "unauthenticated requests" not in caplog.text
+
+
+def test_supressao_de_avisos_nao_oculta_outros_alertas(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    logger_hf = logging.getLogger("huggingface_hub.utils._http")
+
+    with warnings.catch_warnings(record=True) as capturados:
+        warnings.simplefilter("always")
+        with caplog.at_level(logging.WARNING, logger=logger_hf.name):
+            with _silenciar_avisos_das_bibliotecas():
+                warnings.warn("alerta relevante", UserWarning)
+                logger_hf.warning("erro relevante do Hugging Face")
+
+    assert len(capturados) == 1
+    assert str(capturados[0].message) == "alerta relevante"
+    assert "erro relevante do Hugging Face" in caplog.text
 
 
 def test_alias_tts() -> None:

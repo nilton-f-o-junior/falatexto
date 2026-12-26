@@ -7,7 +7,7 @@
     <img src="https://img.shields.io/badge/Docker-Compose v2-2496ed" alt="Docker">
   </a>
   <a>
-    <img src="https://img.shields.io/badge/Testes-466 aprovados-10b981" alt="Testes">
+    <img src="https://img.shields.io/badge/Testes-469 aprovados-10b981" alt="Testes">
   </a>
   <a href="https://opensource.org/licenses/MIT">
     <img src="https://img.shields.io/badge/Licença-MIT-yellow.svg" alt="Licença">
@@ -354,7 +354,7 @@ Para uma saída mais curta:
 docker compose run --rm app pytest -q
 ```
 
-Estado atual: **466 testes aprovados**.
+Estado atual: **469 testes aprovados**.
 
 Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 

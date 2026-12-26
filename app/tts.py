@@ -8,7 +8,10 @@ carregar o modelo. A instância do pipeline é criada uma única vez por
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterable
+import logging
+import warnings
+from collections.abc import Callable, Iterable, Iterator
+from contextlib import contextmanager
 from typing import Any
 
 import numpy as np
@@ -33,13 +36,53 @@ from .idiomas import Idioma, obter_idioma, validar_voz
 FabricaPipeline = Callable[[Idioma], Any]
 ProgressoTrecho = Callable[[int, int], None]
 
+KOKORO_REPO_ID = "hexgrad/Kokoro-82M"
+_LOGGER_AVISOS_HF = "huggingface_hub.utils._http"
+_AVISO_HF_SEM_TOKEN = "unauthenticated requests to the HF Hub"
+
+
+class _FiltroAvisoHuggingFace(logging.Filter):
+    """Oculta apenas o aviso de requisições anônimas ao Hugging Face Hub."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        return _AVISO_HF_SEM_TOKEN not in record.getMessage()
+
+
+@contextmanager
+def _silenciar_avisos_das_bibliotecas() -> Iterator[None]:
+    """Silencia avisos conhecidos e inofensivos de inicialização do Kokoro."""
+
+    logger_hf = logging.getLogger(_LOGGER_AVISOS_HF)
+    filtro = _FiltroAvisoHuggingFace()
+    logger_hf.addFilter(filtro)
+    try:
+        with warnings.catch_warnings():
+            warnings.filterwarnings(
+                "ignore",
+                message=r"dropout option adds dropout",
+                category=UserWarning,
+            )
+            warnings.filterwarnings(
+                "ignore",
+                message=r"`torch\.nn\.utils\.weight_norm` is deprecated",
+                category=FutureWarning,
+            )
+            yield
+    finally:
+        logger_hf.removeFilter(filtro)
+
 
 def _criar_pipeline_padrao(idioma: Idioma) -> Any:
     """Importa e cria o ``KPipeline`` somente no momento da síntese."""
 
     from kokoro import KPipeline
 
-    return KPipeline(lang_code=idioma.lang_code, device="cpu")
+    with _silenciar_avisos_das_bibliotecas():
+        return KPipeline(
+            lang_code=idioma.lang_code,
+            repo_id=KOKORO_REPO_ID,
+            device="cpu",
+        )
 
 
 def _extrair_audio(resultado: object) -> object:
