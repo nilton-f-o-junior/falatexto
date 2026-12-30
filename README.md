@@ -27,23 +27,55 @@ O **FalaTexto** transforma documentos Markdown em áudios MP3 com voz natural us
 
 A saída é sempre um MP3 mono, 24 kHz, 128 kbps, gravado de forma atômica.
 
-## 🎯 Características
+## 🛠️ Tecnologias Utilizadas
 
-- **Interface Dupla**: TUI amigável para uso manual e CLI completa para automação;
-- **Limpeza Inteligente**: remove front matter, blocos de código, HTML, títulos, listas, tabelas, links, imagens e emojis;
-- **Normalização por Idioma**: expande abreviações configuráveis e converte números, decimais, moedas, porcentagens e intervalos;
-- **Segmentação Segura**: divide textos longos em trechos de até 400 caracteres respeitando parágrafos e sentenças;
-- **Pausas Configuráveis**: controle separado para pausas entre sentenças e entre parágrafos;
-- **Tolerância a Falhas**: uma falha não interrompe os demais arquivos e gera um relatório `falhas.txt`;
-- **Proteção de Dados**: nunca sobrescreve MP3 existentes e avisa quando nomes de saída colidem;
-- **Interrupção Limpa**: `Ctrl+C` cancela sem deixar arquivo parcial e sem traceback;
-- **Totalmente Docker**: nada de Python, Kokoro, espeak-ng ou ffmpeg instalados no host.
+- Python 3 com **Kokoro TTS** e **PyTorch (CPU)**
+- **Rich** e **InquirerPy** para TUI e progresso
+- **NumPy**, **SoundFile** e **ffmpeg** para áudio
+- **num2words** e **Misaki/spaCy** para normalização e G2P
+- **Docker** e **Docker Compose**
+- **pytest** para testes automatizados
 
-## 💡 Por que?
+## 📁 Estrutura do Projeto
 
-Produzir áudio a partir de textos longos costuma exigir várias ferramentas e ajustes manuais: limpar o documento, tratar números e abreviações, dividir o texto em partes aceitáveis pelo modelo, concatenar os trechos e converter o resultado para MP3.
+```text
+.
+├── app/
+│   ├── __main__.py        # python -m app
+│   ├── cli.py             # parser, execução, progresso e resumo
+│   ├── tui.py             # interface interativa com InquirerPy
+│   ├── fila.py            # fila, duplicados, falhas e Ctrl+C
+│   ├── progresso.py       # barras Rich e estágios
+│   ├── estagios.py        # estágios emitidos durante a conversão
+│   ├── tts.py             # Kokoro e síntese por trechos
+│   ├── audio.py           # WAV temporário, ffmpeg e gravação atômica
+│   ├── cleaner.py         # limpeza de Markdown/HTML/CSS
+│   ├── normalizer.py      # abreviações, números e símbolos falados
+│   ├── chunking.py        # segmentação e pausas
+│   ├── configuracao.py    # leitura e validação da configuração
+│   ├── caminhos.py        # entrada, saída e nomes planos
+│   ├── estado.py          # último diretório usado pela TUI
+│   ├── idiomas.py         # idiomas, códigos Kokoro e vozes
+│   └── erros.py           # exceções próprias
+├── config/
+│   ├── audio.json
+│   ├── simbolos_removidos.txt
+│   ├── abreviacoes_pt-br.txt
+│   ├── abreviacoes_en.txt
+│   └── abreviacoes_es.txt
+├── tests/                 # suíte pytest
+├── scripts/
+│   └── testar_sintese.py  # diagnóstico manual opcional
+├── Dockerfile
+├── docker-compose.yml
+├── requirements.txt
+├── run.sh
+├── pytest.ini
+├── README.md
+└── PROGRESSO.md
+```
 
-Se este projeto te ajudar, considere deixar uma ⭐ no repositório para acompanhar as novidades!
+Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo), `.cache/falatexto/` (último diretório usado pela TUI, montado em `/app/estado` via `ESTADO_DIR`) e `config/` (configuração editável no host).
 
 ## 🚀 Como Usar
 
@@ -75,24 +107,6 @@ Para conferir a instalação:
 
 O wrapper `./run.sh` é o jeito recomendado de execução: verifica Docker e Compose, exporta `UID`/`GID` do usuário atual, usa a pasta atual como entrada padrão, cria as pastas necessárias e executa `python -m app` com os argumentos repassados.
 
-### Variáveis de ambiente
-
-O repositório inclui o arquivo [`.env.example`](.env.example) com as variáveis usadas pelo Docker Compose:
-
-| Variável | Descrição |
-| --- | --- |
-| `INPUT_DIR` | Diretório do host montado como entrada em `/app/input`. O padrão do `run.sh` é o diretório atual (`$PWD`); no Compose direto, é `.`. |
-| `UID` e `GID` | Usuário e grupo do host usados para gravar os arquivos gerados. O `run.sh` detecta e exporta esses valores automaticamente; no Compose direto, o padrão é `1000`. |
-
-Para fixar os valores ao chamar o Compose diretamente, copie o exemplo e edite:
-
-```bash
-cp .env.example .env
-docker compose run --rm app python -m app --cli --yes
-```
-
-Na execução direta do Python fora do Docker, também são respeitadas as variáveis `OUTPUT_DIR`, `CONFIG_DIR` e `ESTADO_DIR`, além de `INPUT_DIR`.
-
 ### Interface interativa (TUI)
 
 Com um terminal interativo, execute o wrapper a partir da pasta que contém os Markdown:
@@ -107,8 +121,6 @@ Ou, a partir do diretório do projeto:
 ```bash
 INPUT_DIR="$HOME/meus-textos" ./run.sh
 ```
-
-Ao iniciar, a TUI exibe um painel com o diretório de entrada, o diretório de saída, a quantidade de Markdown encontrados e o último diretório usado em conversões anteriores. Ela pergunta idioma, voz, velocidade e quais arquivos converter. As vozes aparecem com gênero e código (por exemplo, `Feminina — af_heart`), e a velocidade oferece os presets `0,75`, `1,0`, `1,25`, `1,5` e `2,0`, além da opção `Personalizado`. Na seleção de arquivos, é possível escolher Pendentes, Todos ou Nenhum, filtrar por caminho (com autocomplete dos caminhos relativos usando `Tab`), voltar para a escolha de configurações ou retornar do filtro/lista ao modo de seleção, além de ver o tamanho e a estimativa de fala de cada Markdown; os pendentes vêm marcados por padrão. Antes de confirmar, o pré-voo permite iniciar a conversão, editar idioma, voz, velocidade ou arquivos, ou cancelar. Ao final de cada conversão, ela oferece converter outros arquivos, alterar as configurações ou sair, mantendo o modelo carregado durante a sessão. A entrada padrão é a pasta atual do host; a saída é sempre `/caminho/do/projeto/audios_gerados/`.
 
 ### Linha de comando (CLI)
 
@@ -175,19 +187,6 @@ A velocidade aceita vírgula ou ponto decimal, com intervalo inclusivo. Exemplos
 /caminho/do/projeto/run.sh --files a.md --files b.md --yes
 ```
 
-### Modos de execução
-
-| Situação | Modo |
-| --- | --- |
-| Sem argumentos, com terminal interativo | TUI |
-| Sem argumentos, sem terminal interativo | CLI, processando todos os `.md` |
-| Com `--files` | CLI, processando os arquivos indicados (salvo com `--tui`) |
-| Com `--cli` | CLI, processando todos os `.md` |
-| Com `--tui` | TUI, mesmo que existam outros argumentos, inclusive `--files` |
-| Com `--yes` ou `-y` | Não pede confirmação antes de iniciar |
-
-`--cli` e `--tui` são mutuamente exclusivos. Na CLI, a confirmação só aparece quando há terminal interativo e `--yes` não foi informado. Na TUI, `--yes` suprime apenas a confirmação final.
-
 ## 🗣️ Idiomas, vozes e códigos Kokoro
 
 | Idioma | Código aceito | Código Kokoro | Voz padrão | Vozes disponíveis |
@@ -235,13 +234,6 @@ audios_gerados/
 ```
 
 Os nomes são planos: `partes/introducao.md` gera `audios_gerados/introducao.mp3`. O MP3 é gravado primeiro em um arquivo temporário e substituído de forma atômica.
-
-### Regras para arquivos existentes, duplicados e falhas
-
-- **MP3 existente**: é pulado com `pulado (já existe): o .mp3 não foi alterado.` Para regenerar, apague o arquivo e converta novamente;
-- **Nomes de saída duplicados**: o primeiro é convertido e os demais são pulados com `pulado (nome de saída já existe)`. O resumo mostra as duas origens completas;
-- **Falhas**: não interrompem os demais arquivos. Se houver pelo menos uma, é criado `audios_gerados/falhas.txt`, uma linha por falha no formato `nome.md — motivo curto` (até 160 caracteres). Sem falhas, um relatório antigo é removido;
-- **Interrupção**: `Ctrl+C` em qualquer etapa remove o temporário, não deixa MP3 parcial, marca o arquivo atual e os seguintes como pendentes, exibe o resumo parcial e retorna `130` sem traceback.
 
 ## 🔧 Configuração
 
@@ -293,21 +285,6 @@ pág.=página
 
 As chaves não diferenciam maiúsculas de minúsculas e devem ser únicas. Linhas iniciadas por `#` são comentários. Chave ou forma falada vazia gera erro com o número da linha. O arquivo do idioma escolhido precisa existir e não pode estar vazio.
 
-## 🧠 Como o pipeline funciona
-
-1. **Seleção**: a CLI/TUI lista os `.md` ou resolve os caminhos de `--files`;
-2. **Leitura**: o Markdown é lido em UTF-8 (com BOM opcional);
-3. **Limpeza estrutural** (`app/cleaner.py`): remove front matter, blocos de código, HTML estrutural, títulos, listas, tabelas, links, imagens, emojis e outras marcas de Markdown, preservando código inline;
-4. **Normalização** (`app/normalizer.py`): expande abreviações e converte ordinais, moedas, porcentagens, intervalos, números e decimais para palavras;
-5. **Limpeza final de símbolos** (`app/cleaner.py`): aplica `config/simbolos_removidos.txt`;
-6. **Segmentação** (`app/chunking.py`): divide o texto em trechos de até 400 caracteres e associa a pausa posterior de cada trecho;
-7. **Síntese** (`app/tts.py`): usa Kokoro em CPU, reutilizando uma instância do pipeline por idioma durante a fila;
-8. **Áudio** (`app/audio.py`): concatena os trechos com silêncio, grava um WAV temporário, converte para MP3 mono/24 kHz/128 kbps com ffmpeg e substitui o destino atomicamente;
-9. **Fila** (`app/fila.py`): processa os arquivos em ordem, isola falhas, pula MP3 existentes, detecta duplicados, grava `falhas.txt` e trata `Ctrl+C`;
-10. **Interface** (`app/cli.py`, `app/tui.py`): mostra planejamento, progresso e resumo, e devolve o código de saída.
-
-Durante a conversão são exibidas duas barras: **Geral** (arquivos concluídos em relação ao total) e **Arquivo atual** (trechos sintetizados do arquivo em processamento). A barra do arquivo atual também mostra o estágio em andamento (`Lendo Markdown…`, `Carregando modelo Kokoro…`, `Sintetizando…` e `Gravando MP3…`), deixando visível a espera na primeira carga do modelo.
-
 ## 🚦 Códigos de saída
 
 | Código | Significado |
@@ -318,54 +295,6 @@ Durante a conversão são exibidas duas barras: **Geral** (arquivos concluídos 
 | `130` | Operação interrompida por `Ctrl+C`. |
 
 Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
-
-## 📁 Estrutura do Projeto
-
-```text
-.
-├── app/
-│   ├── __init__.py        # versão da aplicação
-│   ├── __main__.py        # python -m app
-│   ├── cli.py             # parser, execução, sessão, progresso e resumo
-│   ├── tui.py             # interface interativa com InquirerPy
-│   ├── fila.py            # fila, duplicados, falhas e Ctrl+C
-│   ├── progresso.py       # barras Rich e estágios
-│   ├── estagios.py        # estágios emitidos durante a conversão
-│   ├── tts.py             # Kokoro e síntese por trechos
-│   ├── audio.py           # WAV temporário, ffmpeg e gravação atômica
-│   ├── cleaner.py         # limpeza de Markdown/HTML/CSS
-│   ├── normalizer.py      # abreviações, números e símbolos falados
-│   ├── chunking.py        # segmentação e pausas
-│   ├── configuracao.py    # leitura e validação da configuração
-│   ├── caminhos.py        # entrada, saída e nomes planos
-│   ├── estado.py          # último diretório usado pela TUI
-│   ├── idiomas.py         # idiomas, códigos Kokoro e vozes
-│   └── erros.py           # exceções próprias
-├── config/
-│   ├── audio.json
-│   ├── simbolos_removidos.txt
-│   ├── abreviacoes_pt-br.txt
-│   ├── abreviacoes_en.txt
-│   └── abreviacoes_es.txt
-├── docs/                  # documentação auxiliar e regras de publicação
-├── tests/                 # suíte pytest
-├── scripts/
-│   ├── __init__.py
-│   └── testar_sintese.py  # diagnóstico manual opcional
-├── .dockerignore
-├── .env.example           # modelo de variáveis do Docker Compose
-├── .gitignore
-├── Dockerfile
-├── docker-compose.yml
-├── LICENSE
-├── requirements.txt
-├── run.sh
-├── pytest.ini
-├── README.md
-└── PROGRESSO.md
-```
-
-Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo) e `.cache/falatexto/` (último diretório usado pela TUI, montado em `/app/estado` via `ESTADO_DIR`). O diretório `config/` é versionado e montado como somente leitura no contêiner para edição no host.
 
 ## 🧪 Testes
 
@@ -383,62 +312,7 @@ docker compose run --rm app pytest -q
 
 Estado atual: **501 testes aprovados**.
 
-Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, estágios, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
-
-### Teste manual com Kokoro e ffmpeg reais
-
-Para validar o caminho completo em uma pasta de teste:
-
-```bash
-mkdir -p /tmp/entrada-teste
-printf '# Teste\n\nEsta é uma frase curta para validar a síntese.\n' \
-  > /tmp/entrada-teste/teste.md
-
-INPUT_DIR=/tmp/entrada-teste ./run.sh --files teste.md --yes
-```
-
-O primeiro teste real pode demorar porque o modelo Kokoro é baixado para `.cache/huggingface/`. O MP3 deve aparecer em `audios_gerados/teste.mp3`.
-
-Também existe o utilitário manual `scripts/testar_sintese.py`:
-
-```bash
-INPUT_DIR=/tmp/entrada-teste \
-  docker compose run --rm app python -m scripts.testar_sintese teste.md
-```
-
-Para o fluxo normal, prefira a CLI: ela inclui fila, progresso, tratamento de duplicados, relatório de falhas e resumo.
-
-## 🩺 Solução de Problemas
-
-- **“Docker não foi encontrado” ou “Docker Compose não está disponível”**: instale Docker Engine e Compose v2 e confira com `docker --version` e `docker compose version`;
-- **A TUI não abre**: ela exige `stdin`/`stdout` interativos. Em terminal sem TTY, use `./run.sh --cli --yes`;
-- **“Nenhum arquivo Markdown encontrado”**: confira a pasta de entrada com `INPUT_DIR="$PWD" ./run.sh --cli --yes`. Arquivos ocultos, `audios_gerados/` e links simbólicos de diretórios não entram na listagem;
-- **“Arquivo de entrada não encontrado”**: `--files` é relativo à raiz de entrada; não use caminhos absolutos nem `../`;
-- **O MP3 não foi gerado**: verifique `audios_gerados/falhas.txt`, se o Markdown tem texto falado após a limpeza, se está em UTF-8, se há espaço em disco e se o modelo Kokoro foi baixado;
-- **O MP3 foi pulado**: já existe um arquivo com o mesmo nome em `audios_gerados/`. Apague-o e execute novamente. Se o motivo for `pulado (nome de saída já existe)`, há outro Markdown com o mesmo nome-base; veja as origens no resumo;
-- **Os arquivos de saída pertencem a `root`**: use `./run.sh`, que exporta `UID` e `GID`. Se executou o Compose diretamente, confira as permissões de `audios_gerados/` e do cache;
-- **A primeira execução demora ou acessa a internet**: é esperado; o Kokoro baixa o modelo para `.cache/huggingface/`, reutilizado nas próximas execuções;
-- **Avisos do PyTorch/Kokoro em inglês**: vêm de bibliotecas externas e não impedem a conversão; as mensagens da aplicação continuam em português.
-
-## ⚠️ Limitações
-
-- CSS solto fora de `<style>` e de blocos de código não é tratado pelo sanitizador e pode permanecer no texto falado;
-- Apenas `.md` é aceito; PDF, HTML, DOCX e imagens não são convertidos;
-- Os arquivos precisam estar em UTF-8;
-- A saída é plana: dois arquivos com o mesmo nome-base não geram dois MP3;
-- MP3 existentes não são sobrescritos; é necessário apagá-los para regenerar;
-- `--files` aceita somente caminhos relativos à raiz de entrada;
-- O processamento é em CPU e pode ser lento em textos longos e na primeira execução;
-- A qualidade da pronúncia depende do Kokoro, do G2P de cada idioma e das abreviações configuradas.
-
-## 🛠️ Tecnologias Utilizadas
-
-- Python 3 com **Kokoro TTS** e **PyTorch (CPU)**
-- **Rich** e **InquirerPy** para TUI e progresso
-- **NumPy**, **SoundFile** e **ffmpeg** para áudio
-- **num2words** e **Misaki/spaCy** para normalização e G2P
-- **Docker** e **Docker Compose**
-- **pytest** para testes automatizados
+Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
 
 ## 📝 Licença
 
