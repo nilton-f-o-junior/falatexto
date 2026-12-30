@@ -75,6 +75,24 @@ Para conferir a instalação:
 
 O wrapper `./run.sh` é o jeito recomendado de execução: verifica Docker e Compose, exporta `UID`/`GID` do usuário atual, usa a pasta atual como entrada padrão, cria as pastas necessárias e executa `python -m app` com os argumentos repassados.
 
+### Variáveis de ambiente
+
+O repositório inclui o arquivo [`.env.example`](.env.example) com as variáveis usadas pelo Docker Compose:
+
+| Variável | Descrição |
+| --- | --- |
+| `INPUT_DIR` | Diretório do host montado como entrada em `/app/input`. O padrão do `run.sh` é o diretório atual (`$PWD`); no Compose direto, é `.`. |
+| `UID` e `GID` | Usuário e grupo do host usados para gravar os arquivos gerados. O `run.sh` detecta e exporta esses valores automaticamente; no Compose direto, o padrão é `1000`. |
+
+Para fixar os valores ao chamar o Compose diretamente, copie o exemplo e edite:
+
+```bash
+cp .env.example .env
+docker compose run --rm app python -m app --cli --yes
+```
+
+Na execução direta do Python fora do Docker, também são respeitadas as variáveis `OUTPUT_DIR`, `CONFIG_DIR` e `ESTADO_DIR`, além de `INPUT_DIR`.
+
 ### Interface interativa (TUI)
 
 Com um terminal interativo, execute o wrapper a partir da pasta que contém os Markdown:
@@ -306,8 +324,9 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 ```text
 .
 ├── app/
+│   ├── __init__.py        # versão da aplicação
 │   ├── __main__.py        # python -m app
-│   ├── cli.py             # parser, execução, progresso e resumo
+│   ├── cli.py             # parser, execução, sessão, progresso e resumo
 │   ├── tui.py             # interface interativa com InquirerPy
 │   ├── fila.py            # fila, duplicados, falhas e Ctrl+C
 │   ├── progresso.py       # barras Rich e estágios
@@ -328,11 +347,17 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 │   ├── abreviacoes_pt-br.txt
 │   ├── abreviacoes_en.txt
 │   └── abreviacoes_es.txt
+├── docs/                  # documentação auxiliar e regras de publicação
 ├── tests/                 # suíte pytest
 ├── scripts/
+│   ├── __init__.py
 │   └── testar_sintese.py  # diagnóstico manual opcional
+├── .dockerignore
+├── .env.example           # modelo de variáveis do Docker Compose
+├── .gitignore
 ├── Dockerfile
 ├── docker-compose.yml
+├── LICENSE
 ├── requirements.txt
 ├── run.sh
 ├── pytest.ini
@@ -340,7 +365,7 @@ Responder “não” a uma confirmação retorna `0`; `Ctrl+C` retorna `130`.
 └── PROGRESSO.md
 ```
 
-Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo), `.cache/falatexto/` (último diretório usado pela TUI, montado em `/app/estado` via `ESTADO_DIR`) e `config/` (configuração editável no host).
+Diretórios gerados em tempo de execução: `audios_gerados/` (MP3 e `falhas.txt`), `.cache/huggingface/` (cache do modelo) e `.cache/falatexto/` (último diretório usado pela TUI, montado em `/app/estado` via `ESTADO_DIR`). O diretório `config/` é versionado e montado como somente leitura no contêiner para edição no host.
 
 ## 🧪 Testes
 
@@ -358,7 +383,53 @@ docker compose run --rm app pytest -q
 
 Estado atual: **501 testes aprovados**.
 
-Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
+Os testes não carregam o modelo Kokoro nem chamam ffmpeg real: usam um pipeline falso e um executor injetado, cobrindo seleção de arquivos, fila, duplicados, falhas, progresso, estágios, CLI, TUI e códigos de saída sem depender de rede ou áudio real.
+
+### Teste manual com Kokoro e ffmpeg reais
+
+Para validar o caminho completo em uma pasta de teste:
+
+```bash
+mkdir -p /tmp/entrada-teste
+printf '# Teste\n\nEsta é uma frase curta para validar a síntese.\n' \
+  > /tmp/entrada-teste/teste.md
+
+INPUT_DIR=/tmp/entrada-teste ./run.sh --files teste.md --yes
+```
+
+O primeiro teste real pode demorar porque o modelo Kokoro é baixado para `.cache/huggingface/`. O MP3 deve aparecer em `audios_gerados/teste.mp3`.
+
+Também existe o utilitário manual `scripts/testar_sintese.py`:
+
+```bash
+INPUT_DIR=/tmp/entrada-teste \
+  docker compose run --rm app python -m scripts.testar_sintese teste.md
+```
+
+Para o fluxo normal, prefira a CLI: ela inclui fila, progresso, tratamento de duplicados, relatório de falhas e resumo.
+
+## 🩺 Solução de Problemas
+
+- **“Docker não foi encontrado” ou “Docker Compose não está disponível”**: instale Docker Engine e Compose v2 e confira com `docker --version` e `docker compose version`;
+- **A TUI não abre**: ela exige `stdin`/`stdout` interativos. Em terminal sem TTY, use `./run.sh --cli --yes`;
+- **“Nenhum arquivo Markdown encontrado”**: confira a pasta de entrada com `INPUT_DIR="$PWD" ./run.sh --cli --yes`. Arquivos ocultos, `audios_gerados/` e links simbólicos de diretórios não entram na listagem;
+- **“Arquivo de entrada não encontrado”**: `--files` é relativo à raiz de entrada; não use caminhos absolutos nem `../`;
+- **O MP3 não foi gerado**: verifique `audios_gerados/falhas.txt`, se o Markdown tem texto falado após a limpeza, se está em UTF-8, se há espaço em disco e se o modelo Kokoro foi baixado;
+- **O MP3 foi pulado**: já existe um arquivo com o mesmo nome em `audios_gerados/`. Apague-o e execute novamente. Se o motivo for `pulado (nome de saída já existe)`, há outro Markdown com o mesmo nome-base; veja as origens no resumo;
+- **Os arquivos de saída pertencem a `root`**: use `./run.sh`, que exporta `UID` e `GID`. Se executou o Compose diretamente, confira as permissões de `audios_gerados/` e do cache;
+- **A primeira execução demora ou acessa a internet**: é esperado; o Kokoro baixa o modelo para `.cache/huggingface/`, reutilizado nas próximas execuções;
+- **Avisos do PyTorch/Kokoro em inglês**: vêm de bibliotecas externas e não impedem a conversão; as mensagens da aplicação continuam em português.
+
+## ⚠️ Limitações
+
+- CSS solto fora de `<style>` e de blocos de código não é tratado pelo sanitizador e pode permanecer no texto falado;
+- Apenas `.md` é aceito; PDF, HTML, DOCX e imagens não são convertidos;
+- Os arquivos precisam estar em UTF-8;
+- A saída é plana: dois arquivos com o mesmo nome-base não geram dois MP3;
+- MP3 existentes não são sobrescritos; é necessário apagá-los para regenerar;
+- `--files` aceita somente caminhos relativos à raiz de entrada;
+- O processamento é em CPU e pode ser lento em textos longos e na primeira execução;
+- A qualidade da pronúncia depende do Kokoro, do G2P de cada idioma e das abreviações configuradas.
 
 ## 🛠️ Tecnologias Utilizadas
 
